@@ -76,3 +76,13 @@ export function emitOrderUpdate(
   ioInstance.to(`order:${orderId}`).emit(eventName, order);
   ioInstance.to('admin:global').emit(eventName, order);
 }
+
+export function emitSosAlert(alert: { theatreId?: unknown; [key: string]: unknown }): void {
+  if (!ioInstance) return;
+  if (alert.theatreId) {
+    const tid = String(alert.theatreId);
+    ioInstance.to(`theatre:${tid}`).emit('sos:alert', alert);
+    ioInstance.to(`kitchen:${tid}`).emit('sos:alert', alert);
+  }
+  ioInstance.to('admin:global').emit('sos:alert', alert);
+}

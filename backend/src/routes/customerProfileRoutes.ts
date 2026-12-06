@@ -1,8 +1,11 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
-import { User, AuditLog, Notification } from '../models';
+import { User, AuditLog, Notification, SosAlert, Order, SeatOrderingSession } from '../models';
 import { asyncHandler, AppError } from '../utils/errors';
 import { authenticate, requireActor } from '../middleware/auth';
+import { generateRef } from '../utils/crypto';
+import { emitSosAlert } from '../services/socketService';
 
 const router = Router();
 router.use(authenticate, requireActor('customer'));
@@ -88,6 +91,86 @@ router.post(
     });
 
     res.status(201).json({ success: true, data: { ticketId: ticket._id, status: 'received' } });
+  })
+);
+
+router.post(
+  '/sos',
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      theatreId: z.string().optional(),
+      theatreName: z.string().optional(),
+      screenName: z.string().optional(),
+      seatCode: z.string().optional(),
+      message: z.string().max(500).optional(),
+    });
+    const body = schema.parse(req.body || {});
+
+    const user = await User.findById(req.auth!.sub).select('fullName mobileNumber email');
+    if (!user) throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+
+    let theatreId: mongoose.Types.ObjectId | undefined =
+      body.theatreId && mongoose.Types.ObjectId.isValid(body.theatreId)
+        ? new mongoose.Types.ObjectId(body.theatreId)
+        : undefined;
+    let theatreName = body.theatreName;
+    let screenName = body.screenName;
+    let seatCode = body.seatCode;
+
+    if (!theatreId || !seatCode) {
+      const latestOrder = await Order.findOne({ customerId: user._id }).sort({ createdAt: -1 });
+      if (latestOrder) {
+        theatreId = theatreId || latestOrder.theatreId;
+        theatreName = theatreName || latestOrder.theatreNameSnapshot;
+        screenName = screenName || latestOrder.screenNameSnapshot;
+        seatCode = seatCode || latestOrder.seatCodeSnapshot;
+      } else {
+        const latestSess = await SeatOrderingSession.findOne({ customerId: user._id })
+          .sort({ createdAt: -1 })
+          .populate('theatreId', 'name')
+          .populate('screenId', 'name')
+          .populate('seatId', 'seatCode');
+        if (latestSess) {
+          const th = latestSess.theatreId as unknown as { _id?: mongoose.Types.ObjectId; name?: string } | undefined;
+          const scr = latestSess.screenId as unknown as { name?: string } | undefined;
+          const st = latestSess.seatId as unknown as { seatCode?: string } | undefined;
+          theatreId = theatreId || th?._id;
+          theatreName = theatreName || th?.name;
+          screenName = screenName || scr?.name;
+          seatCode = seatCode || st?.seatCode;
+        }
+      }
+    }
+
+    const alert = await SosAlert.create({
+      alertRef: generateRef('SOS'),
+      customerId: user._id,
+      customerName: user.fullName || 'Customer',
+      customerPhone: user.mobileNumber || user.email || 'Not provided',
+      theatreId,
+      theatreName,
+      screenName,
+      seatCode,
+      message: body.message || 'Emergency SOS triggered by customer',
+      status: 'active',
+    });
+
+    emitSosAlert(alert.toObject() as unknown as { theatreId?: unknown; [key: string]: unknown });
+
+    await AuditLog.create({
+      actorType: 'customer',
+      actorId: user._id,
+      action: 'CUSTOMER_SOS_TRIGGERED',
+      entityType: 'SosAlert',
+      entityId: alert._id,
+      metadata: {
+        theatreId: theatreId ? String(theatreId) : undefined,
+        seatCode,
+        customerPhone: alert.customerPhone,
+      },
+    });
+
+    res.status(201).json({ success: true, data: alert });
   })
 );
 

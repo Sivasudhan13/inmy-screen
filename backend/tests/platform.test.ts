@@ -646,4 +646,112 @@ describe('IN MY SCREEN — Core QR, Security, Order & Finance Flows', () => {
       .send({ qrId: demoRes.body.data.qrId });
     expect(sessRes.status).toBe(201);
   });
+
+  test('12. Admin Theatre Profile Analytics (today/3d/7d/30d, COD/Online profit, products sold) & Settlement Payout Deduction', async () => {
+    const todayRes = await request(app)
+      .get(`/api/v1/admin/theatres/${theatreId}/profile?range=today`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(todayRes.status).toBe(200);
+    const prof = todayRes.body.data;
+    expect(prof.theatre._id).toBe(theatreId);
+    expect(prof.analytics.totalOrders).toBeGreaterThanOrEqual(1);
+    expect(prof.analytics.onlineOrdersCount).toBeGreaterThanOrEqual(1);
+    expect(prof.analytics.onlinePlatformProfit).toBeGreaterThanOrEqual(1);
+    expect(prof.analytics.totalPlatformProfit).toBeGreaterThanOrEqual(1);
+    expect(prof.productsSold.length).toBeGreaterThanOrEqual(1);
+
+    for (const r of ['3d', '7d', '30d']) {
+      const rRes = await request(app)
+        .get(`/api/v1/admin/theatres/${theatreId}/profile?range=${r}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(rRes.status).toBe(200);
+      expect(rRes.body.data.range.label).toBe(r);
+    }
+
+    const beforeBalance = Number(prof.wallet.availableBalance);
+    expect(beforeBalance).toBeGreaterThanOrEqual(100);
+
+    const settleRes = await request(app)
+      .post(`/api/v1/admin/theatres/${theatreId}/settlements`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ amount: 100, utrNumber: 'UTR_TEST_001', note: 'Weekly test payout' });
+    expect(settleRes.status).toBe(201);
+    expect(settleRes.body.data.wallet.availableBalance).toBe(Number((beforeBalance - 100).toFixed(2)));
+    expect(settleRes.body.data.wallet.totalSettled).toBeGreaterThanOrEqual(100);
+
+    const afterRes = await request(app)
+      .get(`/api/v1/admin/theatres/${theatreId}/profile?range=today`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(afterRes.status).toBe(200);
+    expect(afterRes.body.data.settlements.length).toBeGreaterThanOrEqual(1);
+    expect(afterRes.body.data.settlements[0].utrNumber).toBe('UTR_TEST_001');
+  });
+
+  test('13. Partner Dashboard date filters (3d, 7d, 30d, custom date range)', async () => {
+    for (const r of ['3d', '7d', '30d']) {
+      const res = await request(app)
+        .get(`/api/v1/partner/dashboard?range=${r}`)
+        .set('Authorization', `Bearer ${partnerToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.range.label).toBe(r);
+      expect(res.body.data.filteredOrdersCount).toBeGreaterThanOrEqual(1);
+      expect(res.body.data.grossSales).toBeGreaterThan(0);
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const customRes = await request(app)
+      .get(`/api/v1/partner/dashboard?range=custom&from=${todayStr}&to=${todayStr}`)
+      .set('Authorization', `Bearer ${partnerToken}`);
+    expect(customRes.status).toBe(200);
+    expect(customRes.body.data.range.label).toBe('custom');
+    expect(customRes.body.data.grossSales).toBeGreaterThan(0);
+
+    // Past date range with no orders should return 0 sales
+    const emptyRes = await request(app)
+      .get('/api/v1/partner/dashboard?range=custom&from=2020-01-01&to=2020-01-02')
+      .set('Authorization', `Bearer ${partnerToken}`);
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body.data.filteredOrdersCount).toBe(0);
+    expect(emptyRes.body.data.grossSales).toBe(0);
+  });
+
+  test('14. Customer Profile SOS alert -> Partner SOS Alerts section with seat, name, and phone', async () => {
+    const sosRes = await request(app)
+      .post('/api/v1/customer/sos')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        theatreId,
+        theatreName: 'Test Cinema',
+        screenName: 'Screen 1',
+        seatCode: 'A1',
+      });
+    expect(sosRes.status).toBe(201);
+    const alertId = sosRes.body.data._id;
+    expect(sosRes.body.data.seatCode).toBe('A1');
+    expect(sosRes.body.data.status).toBe('active');
+    expect(sosRes.body.data.customerName).toBeTruthy();
+    expect(sosRes.body.data.customerPhone).toBeTruthy();
+
+    const listRes = await request(app)
+      .get('/api/v1/partner/sos-alerts')
+      .set('Authorization', `Bearer ${partnerToken}`);
+    expect(listRes.status).toBe(200);
+    const found = listRes.body.data.find((a: { _id: string }) => a._id === alertId);
+    expect(found).toBeTruthy();
+    expect(found.seatCode).toBe('A1');
+
+    const ackRes = await request(app)
+      .patch(`/api/v1/partner/sos-alerts/${alertId}`)
+      .set('Authorization', `Bearer ${partnerToken}`)
+      .send({ status: 'acknowledged' });
+    expect(ackRes.status).toBe(200);
+    expect(ackRes.body.data.status).toBe('acknowledged');
+
+    const resRes = await request(app)
+      .patch(`/api/v1/partner/sos-alerts/${alertId}`)
+      .set('Authorization', `Bearer ${partnerToken}`)
+      .send({ status: 'resolved' });
+    expect(resRes.status).toBe(200);
+    expect(resRes.body.data.status).toBe('resolved');
+  });
 });

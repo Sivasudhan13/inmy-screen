@@ -65,6 +65,46 @@ const SystemSettingSchema = new Schema<ISystemSetting>(
   { timestamps: true, collection: 'systemSettings' }
 );
 
+export interface ISosAlert extends Document {
+  alertRef: string;
+  customerId: mongoose.Types.ObjectId;
+  customerName: string;
+  customerPhone: string;
+  theatreId?: mongoose.Types.ObjectId;
+  theatreName?: string;
+  screenName?: string;
+  seatCode?: string;
+  message?: string;
+  status: 'active' | 'acknowledged' | 'resolved';
+  acknowledgedBy?: mongoose.Types.ObjectId;
+  acknowledgedAt?: Date;
+  resolvedBy?: mongoose.Types.ObjectId;
+  resolvedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const SosAlertSchema = new Schema<ISosAlert>(
+  {
+    alertRef: { type: String, required: true, unique: true },
+    customerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    customerName: { type: String, required: true },
+    customerPhone: { type: String, required: true },
+    theatreId: { type: Schema.Types.ObjectId, ref: 'Theatre', index: true },
+    theatreName: { type: String },
+    screenName: { type: String },
+    seatCode: { type: String },
+    message: { type: String },
+    status: { type: String, enum: ['active', 'acknowledged', 'resolved'], default: 'active', index: true },
+    acknowledgedBy: { type: Schema.Types.ObjectId },
+    acknowledgedAt: { type: Date },
+    resolvedBy: { type: Schema.Types.ObjectId },
+    resolvedAt: { type: Date },
+  },
+  { timestamps: true, collection: 'sosAlerts' }
+);
+
 export const Notification = mongoose.model<INotification>('Notification', NotificationSchema);
 export const AuditLog = mongoose.model<IAuditLog>('AuditLog', AuditLogSchema);
 export const SystemSetting = mongoose.model<ISystemSetting>('SystemSetting', SystemSettingSchema);
+export const SosAlert = mongoose.model<ISosAlert>('SosAlert', SosAlertSchema);

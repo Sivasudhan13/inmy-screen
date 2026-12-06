@@ -1,14 +1,116 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Bell, HelpCircle, LogOut, Trash2, ChevronRight, Phone } from 'lucide-react';
+import { User, Bell, HelpCircle, LogOut, Trash2, ChevronRight, Phone, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { CustomerHeader } from '../components/CustomerHeader';
 import { CustomerFooter } from '../components/CustomerFooter';
 
+const SOS_HOLD_MS = 7000;
+
 export function ProfilePage() {
-  const { user, logout } = useSession();
+  const { user, token, verifiedSeat, setAuthSession, logout } = useSession();
   const navigate = useNavigate();
+
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const [sosSending, setSosSending] = useState(false);
+  const [sosResult, setSosResult] = useState<{ alertRef: string; seatCode?: string; theatreName?: string } | null>(null);
+  const [sosError, setSosError] = useState('');
+
+  const [quickName, setQuickName] = useState('');
+  const [quickPhone, setQuickPhone] = useState('');
+  const [quickLoading, setQuickLoading] = useState(false);
+
+  const holdTimerRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
+  const triggeredRef = useRef<boolean>(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearHoldTimer();
+  }, []);
+
+  const triggerSosAlert = async () => {
+    setSosSending(true);
+    setSosError('');
+    try {
+      const res = await api.post('/customer/sos', {
+        theatreId: verifiedSeat?.theatre?.id,
+        theatreName: verifiedSeat?.theatre?.name,
+        screenName: verifiedSeat?.screen?.name,
+        seatCode: verifiedSeat?.seat?.seatCode,
+      });
+      const alert = res.data.data;
+      setSosResult({
+        alertRef: alert.alertRef,
+        seatCode: alert.seatCode,
+        theatreName: alert.theatreName,
+      });
+    } catch (err: any) {
+      setSosError(err?.response?.data?.error?.message || 'Failed to send SOS alert. Please try again.');
+    } finally {
+      setSosSending(false);
+      setHolding(false);
+      setHoldProgress(0);
+    }
+  };
+
+  const startHold = () => {
+    if (!token || sosSending || holding) return;
+    setSosError('');
+    setSosResult(null);
+    triggeredRef.current = false;
+    setHolding(true);
+    holdStartRef.current = Date.now();
+
+    clearHoldTimer();
+    holdTimerRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - holdStartRef.current;
+      const pct = Math.min(100, (elapsed / SOS_HOLD_MS) * 100);
+      setHoldProgress(pct);
+      if (elapsed >= SOS_HOLD_MS && !triggeredRef.current) {
+        triggeredRef.current = true;
+        clearHoldTimer();
+        triggerSosAlert();
+      }
+    }, 50);
+  };
+
+  const cancelHold = () => {
+    if (!holding) return;
+    clearHoldTimer();
+    setHolding(false);
+    if (!triggeredRef.current) {
+      setHoldProgress(0);
+      setSosError('Hold cancelled — press and hold for a full 7 seconds to send SOS.');
+    }
+  };
+
+  const handleQuickVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSosError('');
+    setQuickLoading(true);
+    try {
+      const res = await api.post('/auth/customer/quick-checkout', {
+        fullName: quickName.trim(),
+        mobileNumber: quickPhone.trim(),
+      });
+      setAuthSession(res.data.data.token, res.data.data.user);
+    } catch (err: any) {
+      setSosError(err?.response?.data?.error?.message || 'Please enter a valid name and 10-digit phone number.');
+    } finally {
+      setQuickLoading(false);
+    }
+  };
+
+  const secondsRemaining = Math.max(1, Math.ceil(((100 - holdProgress) / 100) * 7));
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-[#FFF8EE] pb-16">
@@ -21,7 +123,103 @@ export function ProfilePage() {
           <div>
             <div className="font-bold text-base">{user?.fullName || 'Guest Customer'}</div>
             <div className="text-xs text-[#777777]">{user?.mobileNumber || user?.email || 'Not signed in'}</div>
+            {verifiedSeat && (
+              <div className="text-[11px] text-emerald-400 mt-0.5">
+                {verifiedSeat.theatre.name} · {verifiedSeat.screen.name} · Seat {verifiedSeat.seat.seatCode}
+              </div>
+            )}
           </div>
+        </div>
+
+        {/* Emergency SOS Card (7-second hold) */}
+        <div className="bg-[#1A0D0E] border border-[#E53935]/50 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#E53935]/20 flex items-center justify-center text-[#E53935]">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-sm text-white">Emergency SOS</h2>
+              <p className="text-xs text-[#B8A9A9]">
+                Press &amp; hold for <span className="font-bold text-white">7 seconds</span> to alert theatre staff with your name, phone number{verifiedSeat ? ` & Seat ${verifiedSeat.seat.seatCode}` : ''}.
+              </p>
+            </div>
+          </div>
+
+          {sosResult && (
+            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-300 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold">SOS Alert Sent ({sosResult.alertRef})</div>
+                <div>
+                  Theatre staff have been alerted
+                  {sosResult.seatCode ? ` for Seat ${sosResult.seatCode}` : ''}
+                  {sosResult.theatreName ? ` at ${sosResult.theatreName}` : ''}.
+                </div>
+              </div>
+            </div>
+          )}
+
+          {sosError && (
+            <div className="p-2.5 rounded-xl bg-[#E53935]/20 border border-[#E53935]/40 text-xs text-rose-200">
+              {sosError}
+            </div>
+          )}
+
+          {!token ? (
+            <form onSubmit={handleQuickVerify} className="space-y-2.5 pt-1">
+              <p className="text-xs text-[#B8A9A9]">Enter your name and phone number to enable the SOS button:</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Your Name"
+                  value={quickName}
+                  onChange={(e) => setQuickName(e.target.value)}
+                  className="bg-[#0B0B0B] border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="tel"
+                  required
+                  placeholder="Phone Number"
+                  value={quickPhone}
+                  onChange={(e) => setQuickPhone(e.target.value)}
+                  className="bg-[#0B0B0B] border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={quickLoading}
+                className="w-full py-2.5 rounded-xl bg-[#E53935] text-white text-xs font-bold"
+              >
+                {quickLoading ? 'Verifying...' : 'Enable SOS Button'}
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onMouseDown={startHold}
+              onMouseUp={cancelHold}
+              onMouseLeave={cancelHold}
+              onTouchStart={startHold}
+              onTouchEnd={cancelHold}
+              onTouchCancel={cancelHold}
+              disabled={sosSending}
+              className="relative w-full overflow-hidden rounded-xl bg-[#C81E2B] hover:bg-[#b51824] active:scale-[0.99] text-white font-bold py-4 text-sm select-none touch-none transition"
+            >
+              <div
+                className="absolute inset-y-0 left-0 bg-white/25 transition-all duration-75"
+                style={{ width: `${holdProgress}%` }}
+              />
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                <ShieldAlert className="w-4 h-4" />
+                {sosSending
+                  ? 'Sending SOS Alert...'
+                  : holding
+                    ? `Keep Holding... ${secondsRemaining}s`
+                    : 'HOLD 7 SECONDS FOR SOS'}
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="bg-[#151515] border border-white/10 rounded-2xl divide-y divide-white/5 text-sm">

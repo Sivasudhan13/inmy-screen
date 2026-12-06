@@ -14,6 +14,7 @@ import { PartnerQrPrintPage } from './pages/PartnerQrPrintPage';
 import { PartnerQrAnalyticsPage, PartnerQrRevokedAuditPage } from './pages/PartnerQrAnalyticsAuditPage';
 import { MenuInventoryPage } from './pages/MenuInventoryPage';
 import { AnalyticsPage, FinancePage } from './pages/AnalyticsAndFinancePage';
+import { PartnerSosPage } from './pages/PartnerSosPage';
 
 function ForcePasswordChange() {
   const { clearMustChangePassword } = useAuth();
@@ -57,6 +58,7 @@ function AppRoutes() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/kitchen" element={<KitchenDisplayPage />} />
+        <Route path="/sos-alerts" element={<PartnerSosPage />} />
         <Route path="/theatres" element={<PartnerTheatresPage />} />
         <Route path="/seat-builder" element={<PartnerSeatBuilderPage />} />
         <Route path="/qr" element={<PartnerQrPage />} />

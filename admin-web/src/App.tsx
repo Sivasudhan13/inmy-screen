@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { TheatresPage } from './pages/TheatresPage';
+import { TheatreProfilePage } from './pages/TheatreProfilePage';
 import { SeatBuilderPage } from './pages/SeatBuilderPage';
 import { QrManagementPage } from './pages/QrManagementPage';
 import { QrPrintCenterPage } from './pages/QrPrintCenterPage';
@@ -24,6 +25,7 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/theatres" element={<TheatresPage />} />
+        <Route path="/theatres/:theatreId/profile" element={<TheatreProfilePage />} />
         <Route path="/seat-builder" element={<SeatBuilderPage />} />
         <Route path="/qr-management" element={<QrManagementPage />} />
         <Route path="/qr-print" element={<QrPrintCenterPage />} />

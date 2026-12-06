@@ -23,6 +23,7 @@ import { api } from '../lib/api';
 export function Layout() {
   const { user, socket, logout } = useAuth();
   const [liveOrdersCount, setLiveOrdersCount] = useState(0);
+  const [activeSosCount, setActiveSosCount] = useState(0);
   const [theatreMenuOpen, setTheatreMenuOpen] = useState(true);
   const [qrMenuOpen, setQrMenuOpen] = useState(true);
 
@@ -38,17 +39,30 @@ export function Layout() {
       .catch(() => {});
   };
 
+  const refreshSosCount = () => {
+    api
+      .get('/partner/sos-alerts')
+      .then((res) => {
+        const active = (res.data.data as { status: string }[]).filter((a) => a.status === 'active');
+        setActiveSosCount(active.length);
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
     refreshLiveCount();
+    refreshSosCount();
   }, []);
 
   useEffect(() => {
     if (!socket) return;
     socket.on('order:created', refreshLiveCount);
     socket.on('order:status_updated', refreshLiveCount);
+    socket.on('sos:alert', refreshSosCount);
     return () => {
       socket.off('order:created', refreshLiveCount);
       socket.off('order:status_updated', refreshLiveCount);
+      socket.off('sos:alert', refreshSosCount);
     };
   }, [socket]);
 
@@ -88,6 +102,14 @@ export function Layout() {
           </NavLink>
           <NavLink to="/kitchen" className={navClass}>
             <span className="flex items-center gap-3"><ChefHat className="w-4 h-4" /> Kitchen Display</span>
+          </NavLink>
+          <NavLink to="/sos-alerts" className={navClass}>
+            <span className="flex items-center gap-3"><ShieldAlert className="w-4 h-4" /> SOS Alerts</span>
+            {activeSosCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#C81E2B] text-white text-[11px] font-black animate-pulse">
+                {activeSosCount}
+              </span>
+            )}
           </NavLink>
 
           {/* Collapsible Theatre Management */}

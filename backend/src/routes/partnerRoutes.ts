@@ -13,13 +13,42 @@ import {
   TheatreScreen,
   TheatreSeat,
   SeatQRCode,
+  SosAlert,
 } from '../models';
 import { asyncHandler, AppError } from '../utils/errors';
 import { authenticate, requireActor, assertTheatreAccess } from '../middleware/auth';
 import { generateRef, hashPassword } from '../utils/crypto';
+import { emitSosAlert } from '../services/socketService';
 
 const router = Router();
 router.use(authenticate, requireActor('partner', 'staff', 'admin'));
+
+function resolvePartnerDateRange(range?: string, from?: string, to?: string): { start?: Date; end?: Date; label: string } {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+  if (range === 'custom' && (from || to)) {
+    const start = from ? new Date(from) : undefined;
+    const end = to ? new Date(to) : now;
+    if (end && to && to.length <= 10) {
+      end.setHours(23, 59, 59, 999);
+    }
+    return { start, end, label: 'custom' };
+  }
+  if (range === 'today') {
+    return { start: startOfToday, end: now, label: 'today' };
+  }
+  if (range === '3d') {
+    return { start: new Date(startOfToday.getTime() - 2 * 86400000), end: now, label: '3d' };
+  }
+  if (range === '7d') {
+    return { start: new Date(startOfToday.getTime() - 6 * 86400000), end: now, label: '7d' };
+  }
+  if (range === '30d') {
+    return { start: new Date(startOfToday.getTime() - 29 * 86400000), end: now, label: '30d' };
+  }
+  return { label: 'all' };
+}
 
 router.get(
   '/dashboard',
@@ -34,25 +63,45 @@ router.get(
       theatreIds = req.auth!.theatreIds.map((id) => new mongoose.Types.ObjectId(id));
     }
 
+    const rangeParam = typeof req.query.range === 'string' ? req.query.range : undefined;
+    const fromParam = typeof req.query.from === 'string' ? req.query.from : undefined;
+    const toParam = typeof req.query.to === 'string' ? req.query.to : undefined;
+    const { start, end, label } = resolvePartnerDateRange(
+      rangeParam || (fromParam || toParam ? 'custom' : 'all'),
+      fromParam,
+      toParam
+    );
+
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
-    const match = theatreIds.length > 0 ? { theatreId: { $in: theatreIds } } : {};
+    const match: Record<string, unknown> = theatreIds.length > 0 ? { theatreId: { $in: theatreIds } } : {};
+    const dateFilter: Record<string, Date> = {};
+    if (start) dateFilter.$gte = start;
+    if (end) dateFilter.$lte = end;
+    const orderMatch: Record<string, unknown> =
+      start || end ? { ...match, createdAt: dateFilter } : { ...match };
 
     const [
       todayOrders,
+      filteredOrdersCount,
       pendingOrders,
       preparingOrders,
       readyOrders,
       deliveredOrders,
+      periodOrders,
       wallets,
       withdrawals,
     ] = await Promise.all([
       Order.countDocuments({ ...match, createdAt: { $gte: startOfDay } }),
-      Order.countDocuments({ ...match, status: { $in: ['placed', 'received', 'accepted'] } }),
-      Order.countDocuments({ ...match, status: 'preparing' }),
-      Order.countDocuments({ ...match, status: 'ready' }),
-      Order.countDocuments({ ...match, status: { $in: ['delivered', 'completed'] } }),
+      Order.countDocuments({ ...orderMatch, status: { $nin: ['rejected', 'cancelled'] } }),
+      Order.countDocuments({ ...orderMatch, status: { $in: ['placed', 'received', 'accepted'] } }),
+      Order.countDocuments({ ...orderMatch, status: 'preparing' }),
+      Order.countDocuments({ ...orderMatch, status: 'ready' }),
+      Order.countDocuments({ ...orderMatch, status: { $in: ['delivered', 'completed'] } }),
+      Order.find({ ...orderMatch, status: { $nin: ['rejected', 'cancelled'] } }).select(
+        'totalAmount platformFee paymentMethod'
+      ),
       PartnerWallet.find(match),
       WithdrawalRequest.find(match).sort({ createdAt: -1 }).limit(10),
     ]);
@@ -81,16 +130,51 @@ router.get(
       }
     );
 
+    const periodAgg = periodOrders.reduce(
+      (acc, o) => {
+        const amt = Number(o.totalAmount || 0);
+        const fee = Number(o.platformFee ?? 1);
+        acc.grossSales += amt;
+        acc.platformFees += fee;
+        if (o.paymentMethod === 'cod') {
+          acc.codCollections += amt;
+        } else {
+          acc.onlineSales += amt;
+        }
+        return acc;
+      },
+      { grossSales: 0, onlineSales: 0, codCollections: 0, platformFees: 0 }
+    );
+
+    const isFiltered = label !== 'all';
+    const effectiveGrossSales = isFiltered ? Number(periodAgg.grossSales.toFixed(2)) : summary.grossSales;
+    const effectiveOnlineSales = isFiltered ? Number(periodAgg.onlineSales.toFixed(2)) : summary.onlineSales;
+    const effectiveCodCollections = isFiltered ? Number(periodAgg.codCollections.toFixed(2)) : summary.codCollections;
+    const effectivePlatformFees = isFiltered ? Number(periodAgg.platformFees.toFixed(2)) : summary.totalPlatformFees;
+    const effectivePartnerEarnings = isFiltered
+      ? Math.max(0, Number((periodAgg.grossSales - periodAgg.platformFees).toFixed(2)))
+      : Math.max(0, summary.grossSales - summary.totalPlatformFees - summary.totalRefunds);
+
     res.json({
       success: true,
       data: {
         todayOrders,
+        filteredOrdersCount,
         pendingOrders,
         preparingOrders,
         readyOrders,
         deliveredOrders,
         ...summary,
-        partnerEarnings: Math.max(0, summary.grossSales - summary.totalPlatformFees - summary.totalRefunds),
+        grossSales: effectiveGrossSales,
+        onlineSales: effectiveOnlineSales,
+        codCollections: effectiveCodCollections,
+        totalPlatformFees: effectivePlatformFees,
+        partnerEarnings: effectivePartnerEarnings,
+        range: {
+          label,
+          start: start || null,
+          end: end || null,
+        },
         recentWithdrawals: withdrawals,
       },
     });
@@ -253,6 +337,48 @@ router.post(
     });
 
     res.status(201).json({ success: true, data: { ...staff.toObject(), passwordHash: undefined } });
+  })
+);
+
+// --- SOS ALERTS ---
+router.get(
+  '/sos-alerts',
+  asyncHandler(async (req, res) => {
+    const theatreIds = (req.auth!.theatreIds || []).map((id) => new mongoose.Types.ObjectId(id));
+    const match = req.auth!.actorType === 'admin' ? {} : { theatreId: { $in: theatreIds } };
+    const alerts = await SosAlert.find(match).sort({ createdAt: -1 }).limit(100);
+    res.json({ success: true, data: alerts });
+  })
+);
+
+router.patch(
+  '/sos-alerts/:id',
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      status: z.enum(['acknowledged', 'resolved']),
+    });
+    const { status } = schema.parse(req.body);
+
+    const alert = await SosAlert.findById(req.params.id);
+    if (!alert) throw new AppError('SOS alert not found', 404, 'SOS_NOT_FOUND');
+
+    if (alert.theatreId) {
+      assertTheatreAccess(req.auth!, String(alert.theatreId));
+    }
+
+    alert.status = status;
+    const actorId = new mongoose.Types.ObjectId(req.auth!.sub);
+    if (status === 'acknowledged') {
+      alert.acknowledgedBy = actorId;
+      alert.acknowledgedAt = new Date();
+    } else if (status === 'resolved') {
+      alert.resolvedBy = actorId;
+      alert.resolvedAt = new Date();
+    }
+    await alert.save();
+
+    emitSosAlert(alert.toObject() as unknown as { theatreId?: unknown; [key: string]: unknown });
+    res.json({ success: true, data: alert });
   })
 );
 
