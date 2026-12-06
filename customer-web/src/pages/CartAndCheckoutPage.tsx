@@ -353,9 +353,17 @@ export function CheckoutPage() {
             </div>
 
             {bill && (
-              <div className="bg-[#151515] border border-white/10 rounded-2xl p-4 flex justify-between items-center">
-                <span className="text-sm text-[#777777]">Total Payable (incl. ₹{bill.platformFee} fee)</span>
-                <span className="text-xl font-black text-[#E53935]">₹{bill.totalAmount.toFixed(2)}</span>
+              <div className="bg-[#151515] border border-white/10 rounded-2xl p-4 space-y-2 text-xs">
+                <div className="flex justify-between text-[#777777]"><span>Subtotal</span><span>₹{bill.subtotal.toFixed(2)}</span></div>
+                {bill.discountAmount > 0 && (
+                  <div className="flex justify-between text-[#16834A]"><span>Discount</span><span>-₹{bill.discountAmount.toFixed(2)}</span></div>
+                )}
+                <div className="flex justify-between text-[#777777]"><span>Taxes</span><span>₹{bill.taxAmount.toFixed(2)}</span></div>
+                <div className="flex justify-between text-[#777777]"><span>Platform Fee</span><span>₹{bill.platformFee.toFixed(2)}</span></div>
+                <div className="flex justify-between items-center text-sm font-black pt-2 border-t border-white/10">
+                  <span>Grand Total</span>
+                  <span className="text-lg text-[#E53935]">₹{bill.totalAmount.toFixed(2)}</span>
+                </div>
               </div>
             )}
 

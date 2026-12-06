@@ -261,13 +261,16 @@ export function DigitalInvoicePage() {
             {items.map((it, i) => (
               <div key={i} className="flex justify-between">
                 <span>{it.quantity} × {it.productName}</span>
-                <span className="font-semibold">₹{it.lineTotal.toFixed(2)}</span>
+                <span className="font-semibold">₹{(it.unitPrice * it.quantity).toFixed(2)}</span>
               </div>
             ))}
           </div>
 
           <div className="space-y-1 text-xs">
             <div className="flex justify-between"><span>Subtotal</span><span>₹{order.subtotal.toFixed(2)}</span></div>
+            {order.discountAmount > 0 && (
+              <div className="flex justify-between text-[#16834A]"><span>Discount</span><span>-₹{order.discountAmount.toFixed(2)}</span></div>
+            )}
             <div className="flex justify-between"><span>Taxes</span><span>₹{order.taxAmount.toFixed(2)}</span></div>
             <div className="flex justify-between"><span>Platform Fee</span><span>₹{order.platformFee.toFixed(2)}</span></div>
             <div className="flex justify-between text-base font-black pt-2 border-t border-black/10">
