@@ -1,0 +1,1277 @@
+# IN MY SCREEN – UPDATED COMPLETE MASTER DEVELOPMENT PROMPT
+## Theatre Seat-Based Food Ordering, Individual Seat QR Generation, Partner Management & Admin Platform
+
+Act as a Principal Software Architect, Senior Full-Stack Developer, Senior React Native CLI Developer, Senior React.js Developer, Senior Backend Developer, Senior MongoDB Architect, Senior UI/UX Designer and QA Automation Engineer.
+
+Your responsibility is to analyze, architect, design, develop, integrate, test and deliver a complete production-ready platform named IN MY SCREEN.
+
+IMPORTANT: This is an updated complete master specification. It includes the original Customer App, Partner Portal, Admin Dashboard, Backend, Payment, Financial Management and Reporting requirements, with an expanded Individual Seat QR Generation and Management System.
+
+Do not develop only a UI prototype. Every module must be functional and connected to the shared backend and MongoDB database.
+
+# 1. PROJECT OVERVIEW
+
+Product Name: IN MY SCREEN
+
+Product Type: Theatre Seat-Based Food Ordering Platform.
+
+Technology:
+
+CUSTOMER MOBILE APPLICATION:
+- React Native CLI.
+- TypeScript.
+- React Navigation.
+- Android and iOS.
+
+PARTNER WEBSITE:
+- React.js.
+- TypeScript.
+- Responsive web application.
+
+ADMIN DASHBOARD:
+- React.js.
+- TypeScript.
+- Responsive web application.
+
+BACKEND:
+- Node.js.
+- Express.js.
+- TypeScript.
+- REST APIs.
+- Socket.IO.
+
+DATABASE:
+- MongoDB.
+- Mongoose.
+
+INTEGRATIONS:
+- Google Sign-In.
+- Firebase Cloud Messaging.
+- Razorpay.
+- QR Code Generation.
+- Cloudinary or S3-compatible storage.
+- PDF Invoice Generation.
+- Excel / CSV Export.
+- Redis and background jobs where required.
+
+All three applications must use one centralized backend and shared database.
+
+# 2. THREE APPLICATIONS
+
+Develop:
+
+1. IN MY SCREEN – Customer Mobile Application.
+2. IN MY SCREEN PARTNERS – Theatre Owner and Canteen Partner Website.
+3. IN MY SCREEN ADMIN – Centralized Admin Dashboard.
+
+All three applications must be integrated.
+
+# 3. MOST IMPORTANT FEATURE – INDIVIDUAL SEAT QR CODE GENERATION SYSTEM
+
+This is a core business feature.
+
+Every individual physical seat inside every theatre must have its own unique QR Code.
+
+QR codes must be generated and managed through the IN MY SCREEN Admin Dashboard.
+
+Theatre partners must be able to access and manage their assigned seat QR codes if the admin grants that permission.
+
+The customer must never need to generate a QR code.
+
+The theatre administration generates the QR codes, prints them and physically attaches them to their respective theatre seats.
+
+## 3.1 Theatre Structure
+
+Support the following hierarchy:
+
+Theatre
+  └── Screens
+       └── Seat Rows
+            └── Individual Seats
+                 └── Unique QR Code
+
+Example:
+
+Theatre: IN MY CINEMAS
+
+Screen 1:
+- Row A: A1, A2, A3, A4, A5
+- Row B: B1, B2, B3, B4, B5
+- Row C: C1, C2, C3, C4, C5
+
+Screen 2:
+- Row A: A1, A2, A3, A4, A5
+- Row B: B1, B2, B3, B4, B5
+
+Generate a different QR code for every seat.
+
+Example:
+
+IN MY CINEMAS – Screen 1 – A1 = QR001
+
+IN MY CINEMAS – Screen 1 – A2 = QR002
+
+IN MY CINEMAS – Screen 1 – A3 = QR003
+
+IN MY CINEMAS – Screen 2 – A1 = QR004
+
+These are illustrative identifiers only. Actual QR tokens must be securely generated and globally unique.
+
+Never reuse the same QR token for two different seats.
+
+## 3.2 Admin – Theatre Creation
+
+Admin must be able to create a theatre.
+
+Theatre information:
+- Theatre name.
+- Theatre ID.
+- Owner name.
+- Contact number.
+- Email.
+- Full address.
+- City.
+- State.
+- Postal code.
+- Theatre logo.
+- Theatre images.
+- Operating status.
+
+After theatre creation, admin can create multiple screens.
+
+## 3.3 Screen Management
+
+Inside each theatre, admin can:
+
+- Add screen.
+- Edit screen.
+- Delete screen when safe.
+- Activate / deactivate screen.
+- Set screen name.
+- Configure seat capacity.
+- Create seat rows.
+- Configure seat numbering.
+- Configure seat types.
+- Configure seat layout.
+
+Seat types:
+- Regular.
+- Premium.
+- Recliner.
+- VIP.
+- Other configurable types.
+
+Provide a visual seat layout builder.
+
+Admin must be able to visually create and arrange seats using rows and columns.
+
+Allow bulk seat creation.
+
+Example:
+
+Screen 1:
+Rows: A to J
+Seats per row: 15
+
+Generate 150 seat records automatically.
+
+Allow exceptions such as missing seats, aisle gaps and different seat configurations.
+
+## 3.4 Individual QR Code Generation
+
+After creating the theatre, screens and seats, admin must see a button:
+
+GENERATE SEAT QR CODES
+
+When clicked:
+
+1. Fetch all valid seats.
+2. Check which seats do not have an active QR code.
+3. Generate one secure unique QR token for each missing seat.
+4. Save the QR-to-seat association in MongoDB.
+5. Generate the corresponding QR image.
+6. Display the QR codes in a visual grid.
+7. Show generation statistics.
+
+Example:
+
+Total Seats: 150
+
+QR Generated: 150
+
+Pending: 0
+
+Failed: 0
+
+Display a success confirmation after generation.
+
+IMPORTANT:
+- Never create duplicate active QR codes for the same seat.
+- Re-running the generation process must not create duplicates.
+- Support safe bulk generation.
+- Use database unique indexes.
+- Use secure random tokens.
+- Store only a secure token hash where practical.
+- QR codes must not expose customer information or sensitive database credentials.
+
+## 3.5 QR Code Content
+
+Each QR code must contain a secure, unique, non-guessable identifier.
+
+Recommended URL structure:
+
+https://yourdomain.com/seat/{secure-token}
+
+The QR must identify its assigned seat through the backend.
+
+The backend mapping must include:
+
+- Theatre ID.
+- Screen ID.
+- Seat ID.
+- QR ID.
+- QR status.
+- Created date.
+- Last updated date.
+
+Do not encode editable seat information as the trusted source of identity.
+
+The backend database must remain the source of truth.
+
+## 3.6 QR Code Download System
+
+Provide the following download options:
+
+1. Download individual QR.
+2. Download selected QR codes.
+3. Download all QR codes for one screen.
+4. Download all QR codes for an entire theatre.
+5. Download QR codes for selected rows.
+6. Download pending QR codes only.
+
+Supported formats:
+
+- PNG.
+- SVG.
+- PDF.
+
+Create a ZIP download option for bulk QR exports.
+
+## 3.7 Printable QR Labels
+
+This is an important practical feature.
+
+Create a dedicated QR printing system.
+
+The admin must be able to generate professional printable PDF sheets.
+
+Each label must contain:
+
+- IN MY SCREEN logo.
+- Theatre name.
+- Screen name.
+- Seat number.
+- QR code.
+- Short instruction: "SCAN TO ORDER FOOD".
+
+Example label:
+
+IN MY SCREEN
+
+IN MY CINEMAS
+
+SCREEN 1
+
+SEAT A1
+
+[UNIQUE QR CODE]
+
+SCAN TO ORDER FOOD
+
+Create configurable print templates:
+
+- A4 sheet.
+- Multiple QR labels per page.
+- Single large QR label.
+- Custom label size.
+- Printer-friendly black-and-white layout.
+
+The QR image must remain sharp when printed.
+
+Allow preview before downloading.
+
+Theatre staff must be able to print the QR labels and physically attach them to the corresponding seats.
+
+## 3.8 QR Code Status Management
+
+Each seat QR must have a status:
+
+- Generated.
+- Active.
+- Inactive.
+- Suspended.
+- Revoked.
+
+Admin actions:
+
+- Activate QR.
+- Deactivate QR.
+- Regenerate QR.
+- Download QR.
+- View QR details.
+- View scan history.
+- View linked seat.
+- View associated theatre.
+
+When a QR is compromised, admin can revoke it and generate a new QR.
+
+Maintain QR version history and audit logs.
+
+Old revoked tokens must never work.
+
+## 3.9 QR Scan Analytics
+
+Create a QR Analytics module.
+
+Display:
+
+- Total generated QR codes.
+- Active QR codes.
+- Inactive QR codes.
+- Total scans.
+- Unique scan sessions.
+- Successful seat validations.
+- Invalid scans.
+- Orders created through QR.
+- QR-wise order count.
+- Screen-wise scans.
+- Theatre-wise scans.
+
+Allow filtering by date, theatre, screen and seat.
+
+Track scan events without collecting unnecessary personal information.
+
+# 4. CUSTOMER APPLICATION – QR SCANNING WORKFLOW
+
+Build the IN MY SCREEN React Native CLI application.
+
+## 4.1 Authentication
+
+Customer signs in using Google.
+
+First-time registration collects:
+- Full name.
+- Mobile number.
+
+Verify mobile number using OTP.
+
+Do not ask for unnecessary information.
+
+## 4.2 Home Screen
+
+Display:
+
+- Welcome message.
+- Scan Seat QR button.
+- Recent orders.
+- Order history.
+- Notifications.
+- Profile.
+
+The main CTA must be:
+
+SCAN YOUR SEAT QR
+
+## 4.3 QR Scanner
+
+Use a reliable React Native CLI-compatible camera and QR scanning library.
+
+When the customer scans a printed QR code:
+
+1. Read the secure QR URL.
+2. Validate its format.
+3. Send the secure token to the backend.
+4. Verify that the token exists.
+5. Verify QR status is active.
+6. Resolve the linked theatre.
+7. Resolve the linked screen.
+8. Resolve the linked seat.
+9. Verify the seat is valid.
+10. Validate the current show session.
+11. Confirm ordering is allowed for the show.
+12. Return the theatre and seat information.
+
+Display:
+
+Theatre: IN MY CINEMAS
+
+Screen: Screen 1
+
+Movie: Example Movie
+
+Show Time: 6:30 PM
+
+Seat: A1
+
+Display:
+
+"Your seat has been successfully verified."
+
+Button:
+
+CONTINUE TO FOOD MENU
+
+IMPORTANT:
+- The customer must not be allowed to manually change the verified seat.
+- Never trust seat information sent by the mobile application.
+- Always resolve the seat from the backend QR mapping.
+- Prevent revoked QR usage.
+- Prevent inactive theatre or screen ordering.
+- Prevent expired show ordering.
+- Apply configurable ordering cutoff times.
+
+## 4.4 Seat Session Management
+
+A QR identifies a physical seat, not necessarily a specific customer or show.
+
+After scanning, the backend must associate the customer with a valid active show session.
+
+Create a temporary seat ordering session containing:
+
+- Customer ID.
+- Theatre ID.
+- Screen ID.
+- Seat ID.
+- Show session ID.
+- QR ID.
+- Session creation time.
+- Session expiry time.
+- Session status.
+
+Prevent stale sessions from being reused.
+
+A customer must not be able to order against a previous show.
+
+Handle multiple customers and repeated scans safely.
+
+Use configurable rules to prevent accidental duplicate checkout without blocking legitimate separate orders.
+
+# 5. FOOD MENU AND ORDERING
+
+After seat verification, display the theatre's menu.
+
+Categories:
+- Popcorn.
+- Beverages.
+- Snacks.
+- Combos.
+- Pizza.
+- Burgers.
+- Sandwiches.
+- Desserts.
+- Other categories created by the partner.
+
+Product details:
+- Image.
+- Name.
+- Description.
+- Price.
+- Discount.
+- Stock.
+- Availability.
+- Preparation time.
+- Customizations.
+
+Customer can:
+- Browse.
+- Search.
+- Add to cart.
+- Change quantities.
+- Select add-ons.
+- Remove items.
+- View final bill.
+
+Cart must be associated with the validated theatre and seat session.
+
+# 6. PAYMENT SYSTEM
+
+Support:
+
+ONLINE PAYMENT:
+- Razorpay integration.
+- UPI.
+- Cards.
+- Gateway-supported methods.
+- Server-side verification.
+- Webhooks.
+- Duplicate payment prevention.
+
+CASH ON DELIVERY:
+- Enabled or disabled per theatre.
+- Staff collects cash during delivery.
+- Staff confirms collection.
+- COD reconciliation.
+
+Platform fee:
+
+Default ₹1 per successful order.
+
+The platform fee must be recorded only once.
+
+Display all charges transparently.
+
+# 7. CUSTOMER ORDER TRACKING
+
+Order states:
+
+1. Placed.
+2. Received.
+3. Accepted.
+4. Preparing.
+5. Ready.
+6. Out for Delivery.
+7. Delivered.
+8. Completed.
+
+Also support:
+- Rejected.
+- Cancelled.
+- Refund Pending.
+- Refunded.
+
+Customer receives real-time Socket.IO updates and FCM push notifications.
+
+Generate digital invoices and show them in notifications and order history.
+
+# 8. IN MY SCREEN PARTNERS – PARTNER WEB PORTAL
+
+Create a complete React.js partner portal.
+
+Partner authentication is created and managed by the admin.
+
+## 8.1 Partner Dashboard
+
+Display:
+
+- Today's orders.
+- Total sales.
+- Pending orders.
+- Preparing orders.
+- Ready orders.
+- Delivered orders.
+- COD collections.
+- Online payments.
+- Platform fees.
+- Partner earnings.
+- Available balance.
+- Pending settlement.
+- Withdrawal status.
+
+## 8.2 Partner Order Management
+
+Display live orders.
+
+Order information:
+
+- Order ID.
+- Customer name.
+- Customer phone number.
+- Theatre.
+- Screen.
+- Seat number.
+- Movie.
+- Show time.
+- Products.
+- Quantity.
+- Add-ons.
+- Total amount.
+- Payment method.
+- Payment status.
+
+Actions:
+- Accept.
+- Reject.
+- Set ETA.
+- Start preparing.
+- Mark ready.
+- Assign delivery staff.
+- Mark out for delivery.
+- Confirm delivery.
+
+## 8.3 Kitchen Display
+
+Build a separate kitchen screen.
+
+Display large order cards with:
+
+- Order number.
+- Products.
+- Quantity.
+- Customizations.
+- Preparation time.
+- Seat delivery information.
+
+Quick actions:
+- Start.
+- Ready.
+
+## 8.4 Partner QR Management
+
+If permission is enabled, partner can:
+
+- View all assigned theatre QR codes.
+- View screens.
+- View seat mapping.
+- Download individual QR codes.
+- Download screen QR sheets.
+- Download printable PDFs.
+- View QR statuses.
+- View QR scan analytics.
+
+Only admin-authorized partners can regenerate or revoke QR codes.
+
+Partners cannot access another theatre's QR codes.
+
+## 8.5 Products and Inventory
+
+Partner can:
+
+- Add products.
+- Edit products.
+- Delete products.
+- Upload images.
+- Create categories.
+- Update pricing.
+- Manage discounts.
+- Manage add-ons.
+- Set preparation time.
+- Update stock.
+- Enable / disable products.
+
+## 8.6 Sales and Customer Analytics
+
+Show:
+
+- Customer purchase history.
+- Customer name.
+- Phone number according to permissions.
+- Total orders.
+- Total spending.
+- Product-wise purchases.
+- Most popular products.
+- Screen-wise sales.
+- Show-wise sales.
+
+Export reports in Excel, CSV and PDF.
+
+## 8.7 Partner Finance
+
+Display:
+
+- Gross sales.
+- Refunds.
+- Taxes.
+- Platform fees.
+- COD collection.
+- Online payment collection.
+- Net payable.
+- Settled amount.
+- Available balance.
+- Withdrawal requests.
+
+Support withdrawal requests and transaction history.
+
+# 9. ADMIN DASHBOARD
+
+Create a centralized React.js Super Admin Dashboard.
+
+## 9.1 Admin Dashboard
+
+Display:
+
+- Total theatres.
+- Total screens.
+- Total seats.
+- Total generated QR codes.
+- Active QR codes.
+- Inactive QR codes.
+- Total scans.
+- Total customers.
+- Total partners.
+- Total orders.
+- Total sales.
+- Total platform fees.
+- Total refunds.
+- Partner payable.
+- Pending settlements.
+- Withdrawal requests.
+
+## 9.2 Theatre Management
+
+Admin can:
+
+- Create theatres.
+- Edit theatres.
+- Assign owners.
+- Create screens.
+- Configure seat rows.
+- Create seats in bulk.
+- Manage individual seats.
+- Configure operating hours.
+- Assign partners.
+- Enable or disable theatres.
+
+## 9.3 Screen and Seat Visual Builder
+
+Build a visual screen layout designer.
+
+Admin should be able to:
+
+- Add seat rows.
+- Set seat numbers.
+- Add seats.
+- Remove seats.
+- Rearrange seats.
+- Set aisle gaps.
+- Set seat categories.
+- Set seat availability.
+
+Show a visual representation of the screen.
+
+Example:
+
+SCREEN 1
+
+A1 A2 A3 A4 | A5 A6 A7
+
+B1 B2 B3 B4 | B5 B6 B7
+
+C1 C2 C3 C4 | C5 C6 C7
+
+The layout must be configurable rather than hardcoded.
+
+## 9.4 Central QR Management Dashboard
+
+Create a dedicated sidebar menu:
+
+QR CODE MANAGEMENT
+
+Submenus:
+
+1. QR Overview.
+2. Theatre QR Codes.
+3. Screen QR Codes.
+4. Seat QR Mapping.
+5. Bulk QR Generation.
+6. QR Downloads.
+7. Print QR Labels.
+8. QR Scan Analytics.
+9. Revoked QR Codes.
+10. QR Audit History.
+
+QR Overview must display:
+
+- Total theatres.
+- Total screens.
+- Total seats.
+- QR generated.
+- QR pending.
+- Active QR.
+- Revoked QR.
+- Total scans.
+
+## 9.5 Bulk QR Generation Workflow
+
+Admin selects:
+
+Theatre → Screen → Seats.
+
+Then clicks:
+
+GENERATE QR CODES
+
+The system generates one unique QR for each eligible seat.
+
+Display:
+
+Total Seats: 150
+
+Existing Active QR: 120
+
+New QR Generated: 30
+
+Failed: 0
+
+After successful generation:
+
+- Preview all generated codes.
+- Download PNG.
+- Download SVG.
+- Download PDF.
+- Download ZIP.
+- Print QR labels.
+
+Support:
+- Generate all seats.
+- Generate selected seats.
+- Generate missing QR only.
+- Regenerate selected QR.
+- Regenerate all QR only with explicit confirmation.
+
+Never overwrite or silently invalidate existing active QR codes.
+
+Regeneration must revoke the old token and issue a new token atomically.
+
+## 9.6 QR Print Center
+
+Build a dedicated print interface.
+
+Options:
+
+- Select theatre.
+- Select screen.
+- Select rows.
+- Select seats.
+- Select label dimensions.
+- Select number of QR labels per page.
+- Preview.
+- Download PDF.
+- Print.
+
+Every label must include the correct seat information.
+
+Example:
+
+IN MY SCREEN
+
+THEATRE NAME
+
+SCREEN 2
+
+SEAT B12
+
+[QR CODE]
+
+SCAN TO ORDER FOOD
+
+Create professional, printer-friendly layouts.
+
+## 9.7 QR Scan Analytics
+
+Show:
+
+- QR scans by theatre.
+- QR scans by screen.
+- QR scans by seat.
+- Successful validations.
+- Invalid scans.
+- Orders generated from scans.
+- Scan-to-order conversion.
+
+Provide date filters and export options.
+
+## 9.8 Partner Management
+
+Admin can create partner accounts, assign theatres, manage permissions, reset passwords and suspend accounts.
+
+## 9.9 Product Monitoring
+
+View all products across all theatres.
+
+Monitor:
+- Prices.
+- Availability.
+- Stock.
+- Sales.
+- Best sellers.
+
+## 9.10 Global Order Management
+
+View all orders.
+
+Filter by:
+- Theatre.
+- Screen.
+- Seat.
+- Partner.
+- Customer.
+- Date.
+- Status.
+- Payment method.
+
+## 9.11 Financial Management
+
+Maintain a centralized auditable financial system.
+
+Track:
+- Food sales.
+- Platform fees.
+- Taxes.
+- Refunds.
+- Gateway charges.
+- COD collections.
+- Partner settlements.
+- Withdrawals.
+
+Default platform fee: ₹1 per successful order.
+
+Separate platform revenue from theatre revenue.
+
+Maintain immutable transaction records.
+
+## 9.12 Reports
+
+Generate:
+
+- Theatre-wise reports.
+- Screen-wise reports.
+- Seat-wise order reports.
+- Partner-wise reports.
+- Product-wise reports.
+- Customer reports.
+- Platform revenue reports.
+- QR analytics.
+- Settlement reports.
+- Withdrawal reports.
+
+Support Excel, CSV and PDF exports.
+
+# 10. DATABASE COLLECTIONS
+
+Create the following MongoDB collections:
+
+1. users
+2. theatres
+3. theatreScreens
+4. theatreSeats
+5. seatQRCodes
+6. qrScanLogs
+7. showSessions
+8. seatOrderingSessions
+9. partners
+10. partnerStaff
+11. roles
+12. permissions
+13. foodCategories
+14. foodProducts
+15. productVariants
+16. productAddons
+17. inventory
+18. carts
+19. orders
+20. orderItems
+21. payments
+22. refunds
+23. invoices
+24. notifications
+25. platformFees
+26. financialTransactions
+27. partnerWallets
+28. settlements
+29. withdrawalRequests
+30. bankAccounts
+31. auditLogs
+32. systemSettings
+
+QR collection must include:
+
+- _id
+- theatreId
+- screenId
+- seatId
+- secureTokenHash
+- qrVersion
+- status
+- generatedAt
+- revokedAt
+- generatedBy
+- lastScannedAt
+
+Implement unique indexes for active QR identity and token hashes, with appropriate safeguards for QR version history.
+
+QR generation must be idempotent.
+
+# 11. API ENDPOINTS
+
+Create versioned REST APIs.
+
+Theatre:
+- POST /api/v1/admin/theatres
+- GET /api/v1/admin/theatres
+- PUT /api/v1/admin/theatres/:id
+
+Screen:
+- POST /api/v1/admin/theatres/:id/screens
+- GET /api/v1/admin/screens/:id
+- PUT /api/v1/admin/screens/:id
+
+Seat:
+- POST /api/v1/admin/screens/:id/seats/bulk
+- GET /api/v1/admin/screens/:id/seats
+- PUT /api/v1/admin/seats/:id
+
+QR:
+- POST /api/v1/admin/qr/generate
+- POST /api/v1/admin/qr/generate-bulk
+- GET /api/v1/admin/qr
+- GET /api/v1/admin/qr/:id
+- POST /api/v1/admin/qr/:id/revoke
+- POST /api/v1/admin/qr/:id/regenerate
+- GET /api/v1/admin/qr/download
+- GET /api/v1/admin/qr/analytics
+- POST /api/v1/admin/qr/print-pdf
+
+Customer QR:
+- POST /api/v1/qr/validate
+- POST /api/v1/qr/create-seat-session
+- GET /api/v1/qr/seat-session/:id
+
+Orders:
+- POST /api/v1/orders
+- GET /api/v1/orders/:id
+- GET /api/v1/partner/orders
+- PATCH /api/v1/partner/orders/:id/status
+
+Payments:
+- POST /api/v1/payments/create
+- POST /api/v1/payments/verify
+- POST /api/v1/payments/webhook
+
+Reports:
+- GET /api/v1/reports/sales
+- GET /api/v1/reports/products
+- GET /api/v1/reports/customers
+- GET /api/v1/reports/qr
+
+Implement validation, authorization, pagination, rate limiting, error handling and Swagger documentation.
+
+# 12. QR SECURITY REQUIREMENTS
+
+This module must receive special attention.
+
+1. QR tokens must be cryptographically random.
+2. Never use sequential seat IDs as QR secrets.
+3. Store token hashes where practical.
+4. Validate tokens only through backend APIs.
+5. Do not expose private customer information in QR content.
+6. Prevent unauthorized QR regeneration.
+7. Revoked QR codes must immediately become invalid.
+8. Protect against QR enumeration.
+9. Apply rate limits to QR validation.
+10. Log security-relevant scan attempts.
+11. Prevent cross-theatre data access.
+12. Validate active show sessions.
+13. Never trust customer-submitted seat IDs.
+14. Make QR generation and regeneration atomic.
+15. Maintain QR version history.
+16. Provide a secure migration process if a seat or screen is changed.
+
+A permanent QR represents a physical seat. A show session represents the temporary event and ordering window. Do not confuse these two identities.
+
+# 13. UI/UX DESIGN
+
+Use a consistent premium theatre-inspired design.
+
+Colors:
+- Deep charcoal.
+- Black.
+- Warm cream.
+- Elegant red accent.
+- Neutral grey.
+
+Customer App:
+- Simple mobile-first design.
+- Large QR scan button.
+- Beautiful food cards.
+- Fast checkout.
+- Clear order tracking.
+
+Partner Portal:
+- Clean sidebar.
+- Live order board.
+- Kitchen display.
+- QR management.
+- Sales analytics.
+- Financial dashboard.
+
+Admin:
+- Centralized management dashboard.
+- Visual seat layout builder.
+- QR generation center.
+- Printable QR center.
+- Finance and reports.
+
+Every screen must have loading, empty, error and success states.
+
+# 14. TESTING
+
+Test:
+
+QR generation:
+- Generate one QR per seat.
+- Bulk QR generation.
+- Duplicate prevention.
+- Regeneration.
+- Revocation.
+- Download.
+- PDF printing.
+- Seat mapping.
+
+QR scanning:
+- Valid token.
+- Invalid token.
+- Revoked token.
+- Wrong theatre.
+- Wrong screen.
+- Inactive seat.
+- Expired show.
+- Invalid show session.
+- Concurrent scans.
+
+Orders:
+- Correct seat assignment.
+- Correct theatre assignment.
+- Correct product pricing.
+- Inventory.
+- Duplicate orders.
+- Partner updates.
+- Delivery confirmation.
+
+Payments:
+- Online success.
+- Online failure.
+- Duplicate webhooks.
+- COD collection.
+- Refunds.
+- ₹1 fee accounting.
+
+Permissions:
+- Customer cannot generate QR codes.
+- Partner cannot access unauthorized theatres.
+- Admin can manage all authorized resources.
+- Staff can only access permitted modules.
+
+# 15. COMPLETE ORIGINAL BUSINESS WORKFLOW
+
+1. Admin creates a theatre.
+2. Admin creates screens.
+3. Admin configures seat rows and numbers.
+4. System creates individual seat records.
+5. Admin clicks Generate Seat QR Codes.
+6. System generates a unique QR for every seat.
+7. Admin downloads QR codes as PNG, SVG, PDF or ZIP.
+8. Admin prints the QR labels.
+9. Theatre staff attaches each QR to its corresponding physical seat.
+10. Customer signs into IN MY SCREEN.
+11. Customer scans the QR attached to their seat.
+12. Backend validates the QR and current show.
+13. Customer sees the correct theatre and seat details.
+14. Customer opens the food menu.
+15. Customer selects products.
+16. Customer completes checkout.
+17. Partner receives the order instantly.
+18. Partner prepares the food.
+19. Delivery staff delivers it to the correct seat.
+20. Customer receives the digital bill and notifications.
+21. Financial ledgers update.
+22. Admin and partner dashboards show updated sales and revenue.
+
+# 16. DEVELOPMENT EXECUTION
+
+Follow this order:
+
+PHASE 1:
+Architecture and database design.
+
+PHASE 2:
+Backend and authentication.
+
+PHASE 3:
+Theatre, screen, seat and individual QR management.
+
+PHASE 4:
+Customer mobile application.
+
+PHASE 5:
+Partner portal.
+
+PHASE 6:
+Admin dashboard.
+
+PHASE 7:
+Payment and financial accounting.
+
+PHASE 8:
+Notifications and real-time updates.
+
+PHASE 9:
+Reporting and exports.
+
+PHASE 10:
+Testing and deployment.
+
+# 17. STRICT IMPLEMENTATION RULES
+
+- Use React Native CLI, not Expo.
+- Use React.js for both web portals.
+- Use TypeScript.
+- Use MongoDB.
+- Use a shared backend.
+- Build actual API integrations.
+- Never use mock data as the final implementation.
+- Every button must work.
+- Every form must validate.
+- Every dashboard must use real database information.
+- QR generation must produce actual downloadable QR images.
+- Every seat must have its own unique QR.
+- Bulk QR generation must be safe and idempotent.
+- Printed QR labels must correctly identify their seats.
+- Customer scanning must validate the seat on the backend.
+- Financial records must be auditable.
+- Do not leave placeholder functionality.
+- Inspect existing code before changing it.
+- Fix errors rather than hiding them.
+- Provide documentation for external credentials and setup.
+
+# 18. FINAL DELIVERY
+
+Deliver:
+
+1. Complete React Native CLI Customer App.
+2. Complete React.js Partner Portal.
+3. Complete React.js Admin Dashboard.
+4. Complete Node.js Backend.
+5. Complete MongoDB schemas.
+6. Individual Seat QR Generation System.
+7. Visual Theatre Seat Layout Builder.
+8. Bulk QR Generator.
+9. QR Download and Print Center.
+10. QR Scan Analytics.
+11. Google Authentication.
+12. Food Menu and Cart.
+13. Online Payment and COD.
+14. Real-time Order Management.
+15. Kitchen Display.
+16. Digital Invoice.
+17. Partner Sales Dashboard.
+18. Admin Finance Dashboard.
+19. ₹1 Platform Fee System.
+20. Partner Settlement and Withdrawal System.
+21. Excel, CSV and PDF exports.
+22. Complete API documentation.
+23. Automated test suite.
+24. Deployment documentation.
+
+FINAL OBJECTIVE:
+
+Build IN MY SCREEN as a complete production-ready theatre food ordering ecosystem.
+
+Every physical theatre seat must have its own unique QR code generated by the theatre administration through the platform.
+
+The customer simply scans the QR attached to their seat, views the correct theatre menu, orders food, pays and receives delivery at that exact seat.
+
+The theatre partner manages food, live orders, customers, sales and finances.
+
+The IN MY SCREEN admin centrally manages theatres, screens, seats, individual QR codes, partners, customers, orders, payments, platform fees, settlements and reports.
+
+Deliver a secure, scalable, simple-to-use and fully integrated platform. Do not stop at UI development. Complete the real business workflows end to end.

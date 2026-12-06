@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --bg-charcoal: #151515;
+  --bg-black: #0B0B0B;
+  --warm-cream: #FFF8EE;
+  --elegant-red: #E53935;
+  --soft-grey: #F4F4F4;
+  --text-dark: #202020;
+  --text-muted: #777777;
+  --success-green: #16834A;
+}
+
+body {
+  background-color: var(--bg-black);
+  color: var(--warm-cream);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Crisp White / Light Theme */
+html.light body {
+  background-color: #FFFFFF;
+  color: #18181B;
+}
+
+html.light .bg-\[\#0B0B0B\] {
+  background-color: #F4F4F5 !important;
+  color: #18181B;
+}
+
+html.light .bg-\[\#151515\] {
+  background-color: #FFFFFF !important;
+  color: #18181B;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+html.light .bg-\[\#151515\]\/95 {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #18181B;
+}
+
+html.light .text-\[\#FFF8EE\] {
+  color: #18181B !important;
+}
+
+html.light .text-\[\#777777\] {
+  color: #52525B !important;
+}
+
+html.light .border-white\/10 {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+html.light .border-white\/15 {
+  border-color: rgba(0, 0, 0, 0.14) !important;
+}
+
+html.light .border-white\/5 {
+  border-color: rgba(0, 0, 0, 0.06) !important;
+}
+
+html.light .divide-white\/5 > :not(:last-child) {
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Hide scrollbars for horizontal category tabs */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

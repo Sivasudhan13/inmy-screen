@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  --bg-black: #0B0C0E;
+  --bg-charcoal: #14161A;
+  --bg-card: #1B1E24;
+  --text-cream: #F7F3EB;
+  --text-muted: #8B909A;
+  --accent-red: #C81E2B;
+  --accent-red-hover: #E02433;
+}
+
+body {
+  background-color: var(--bg-black);
+  color: var(--text-cream);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}

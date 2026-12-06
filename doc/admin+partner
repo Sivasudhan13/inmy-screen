@@ -1,0 +1,1034 @@
+# IN MY SCREEN – SUPER ADMIN & PARTNER MANAGEMENT WORKFLOW
+## Complete Role-Based Theatre, Seat Management and QR Generation System
+
+Act as a Principal Software Architect, Senior Full-Stack Developer, Senior React.js Developer, Senior Backend Developer, MongoDB Architect and Security Engineer.
+
+Your task is to analyze and implement a complete role-based Admin and Partner management workflow for the existing IN MY SCREEN platform.
+
+IMPORTANT BUSINESS REQUIREMENT:
+
+IN MY SCREEN is operated by a central Super Admin (platform owner).
+
+The Super Admin creates and manages Partner accounts, provides login credentials, assigns theatres and monitors all business operations.
+
+Each IN MY SCREEN Partner must be able to independently manage their assigned theatre's screens, seat layout, individual seats and generate unique QR codes for their own seats.
+
+The Super Admin must have centralized control and complete visibility over all partners, theatres, QR codes, orders, sales and financial activities.
+
+Do not build only UI. Implement the complete frontend, backend, database, permissions and real workflows.
+
+---
+
+# 1. BUSINESS STRUCTURE
+
+Implement the following hierarchy:
+
+IN MY SCREEN PLATFORM
+  |
+  |-- SUPER ADMIN (Platform Owner)
+        |
+        |-- Partner 1
+        |      |-- Assigned Theatre 1
+        |      |      |-- Screen 1
+        |      |      |     |-- Seat Rows
+        |      |      |     |-- Individual Seats
+        |      |      |     |-- Unique QR Codes
+        |      |      |
+        |      |      |-- Screen 2
+        |      |
+        |      |-- Orders
+        |      |-- Products
+        |      |-- Sales
+        |      |-- Finance
+        |
+        |-- Partner 2
+        |      |-- Assigned Theatre 2
+        |      |-- Screens
+        |      |-- Seats
+        |      |-- QR Codes
+        |      |-- Orders
+        |
+        |-- Partner 3
+               |-- Assigned Theatre 3
+               |-- Screens
+               |-- Seats
+               |-- QR Codes
+
+One partner may be assigned one or multiple theatres if authorized by the Super Admin.
+
+Every partner must access only their assigned theatres and permitted resources.
+
+---
+
+# 2. SUPER ADMIN – CENTRALIZED CONTROL
+
+The Super Admin is the platform owner.
+
+The Super Admin must have complete control over the IN MY SCREEN platform.
+
+## 2.1 Admin Dashboard
+
+Display:
+
+- Total registered partners.
+- Active partners.
+- Suspended partners.
+- Total assigned theatres.
+- Total screens.
+- Total registered seats.
+- Total generated QR codes.
+- Active QR codes.
+- Revoked QR codes.
+- Total customers.
+- Today's orders.
+- Total orders.
+- Today's sales.
+- Total sales.
+- Online payments.
+- COD collections.
+- Platform fees.
+- Partner earnings.
+- Pending settlements.
+- Withdrawal requests.
+
+Provide date filters:
+
+- Today.
+- Yesterday.
+- Last 7 days.
+- Last 30 days.
+- Custom date range.
+
+Display charts for orders, sales, partner performance and theatre performance.
+
+## 2.2 Partner Account Creation
+
+Create a dedicated sidebar menu:
+
+PARTNER MANAGEMENT
+
+Submenus:
+
+1. All Partners.
+2. Add New Partner.
+3. Active Partners.
+4. Suspended Partners.
+5. Partner Theatre Assignments.
+6. Partner Activity.
+7. Partner Login History.
+
+The Super Admin must be able to create a partner account manually.
+
+### Create Partner Form
+
+Fields:
+
+- Partner Full Name.
+- Business Name.
+- Mobile Number.
+- Email Address.
+- Business Address.
+- City.
+- State.
+- Postal Code.
+- Profile Image / Business Logo.
+- Partner Type.
+- Assigned Theatre or Theatres.
+- Account Status.
+- Permissions.
+
+Generate:
+
+- Unique Partner ID.
+- Unique Username or User ID.
+- Temporary Password.
+
+The Super Admin must be able to provide these credentials directly to the partner.
+
+IMPORTANT SECURITY:
+
+- Never store passwords in plain text.
+- Store passwords using secure password hashing.
+- Generate temporary passwords securely.
+- Force password change on first login.
+- Provide forgot-password functionality.
+- Allow admin password reset.
+- Record login history.
+- Allow account suspension.
+- Never display existing passwords to admin after creation.
+
+## 2.3 Partner Theatre Assignment
+
+The Super Admin must be able to:
+
+- Create a theatre record.
+- Register theatre information.
+- Assign an existing theatre to a partner.
+- Assign multiple theatres to a partner.
+- Transfer theatre assignment with proper authorization.
+- Remove theatre assignment.
+- Activate or deactivate a theatre.
+- View the assigned partner.
+- View theatre configuration status.
+
+Theatre details:
+
+- Theatre Name.
+- Theatre ID.
+- Address.
+- Contact Details.
+- Logo.
+- Operating Status.
+- Assigned Partner.
+- Number of Screens.
+- Total Seats.
+- QR Generation Status.
+
+A partner must not access any theatre that is not assigned to their account.
+
+## 2.4 Admin QR Management
+
+The Super Admin must retain full QR management authority.
+
+Admin can:
+
+- View all theatre QR codes.
+- View partner-wise QR codes.
+- View theatre-wise QR codes.
+- View screen-wise QR codes.
+- View individual seat QR codes.
+- Generate QR codes if necessary.
+- Download QR codes.
+- Print QR labels.
+- Activate QR codes.
+- Suspend QR codes.
+- Revoke QR codes.
+- Regenerate QR codes.
+- View QR scan analytics.
+- View QR generation history.
+- View QR audit logs.
+
+The Admin must be able to monitor QR codes generated by partners.
+
+Display:
+
+- Generated by Partner.
+- Generated Date.
+- Theatre.
+- Screen.
+- Seat.
+- QR Status.
+- Last Scan.
+- Number of Scans.
+
+The Admin can disable partner QR generation permission whenever required.
+
+---
+
+# 3. PARTNER PORTAL – INDEPENDENT THEATRE MANAGEMENT
+
+The Partner Portal is used by theatre owners and authorized canteen partners.
+
+Each partner logs in using credentials provided by the Super Admin.
+
+After login, display only the theatres assigned to that partner.
+
+## 3.1 Partner Dashboard
+
+Display:
+
+- Assigned Theatres.
+- Total Screens.
+- Total Seats.
+- Generated QR Codes.
+- Pending QR Codes.
+- Today's Orders.
+- Pending Orders.
+- Preparing Orders.
+- Completed Orders.
+- Today's Sales.
+- Total Sales.
+- Online Payments.
+- COD Collections.
+- Platform Fees.
+- Partner Earnings.
+- Pending Settlements.
+
+Include theatre selection when a partner has multiple assigned theatres.
+
+## 3.2 Partner Theatre Setup
+
+Create a menu:
+
+THEATRE MANAGEMENT
+
+Submenus:
+
+1. My Theatres.
+2. Screen Management.
+3. Seat Layout.
+4. Seat Management.
+5. QR Code Management.
+6. QR Downloads.
+7. QR Print Center.
+8. QR Analytics.
+
+Partners must be able to manage the physical seat structure of their assigned theatres.
+
+The Super Admin must control whether each partner has permission to create or edit these records.
+
+## 3.3 Screen Management
+
+Inside an assigned theatre, the partner can:
+
+- Add new screens.
+- Edit screen names.
+- Set screen capacity.
+- Activate or deactivate screens.
+- Configure seat rows.
+- Configure seat numbering.
+- Set seat categories.
+- View seat layout.
+
+Examples:
+
+Screen 1
+- Row A.
+- Row B.
+- Row C.
+- Row D.
+
+Screen 2
+- Row A.
+- Row B.
+- Row C.
+
+The system must support multiple screens per theatre.
+
+## 3.4 Visual Seat Layout Builder
+
+Create a professional visual seat layout builder.
+
+Partner must be able to:
+
+- Add rows.
+- Remove rows.
+- Add seats.
+- Remove seats.
+- Configure seat numbering.
+- Configure aisle gaps.
+- Configure seat categories.
+- Mark unavailable seats.
+- Rearrange seat positions.
+- Bulk-create seats.
+
+Example:
+
+SCREEN 1
+
+A1 A2 A3 A4 | A5 A6 A7
+
+B1 B2 B3 B4 | B5 B6 B7
+
+C1 C2 C3 C4 | C5 C6 C7
+
+Support seat types:
+
+- Regular.
+- Premium.
+- Recliner.
+- VIP.
+- Custom types.
+
+Show a visual preview before saving.
+
+IMPORTANT:
+
+Every seat must have a unique identity within its theatre and screen.
+
+Prevent duplicate seat numbers within the same screen.
+
+Once orders or QR codes are associated with a seat, prevent unsafe deletion. Use deactivation or an audited migration instead.
+
+---
+
+# 4. PARTNER – INDIVIDUAL SEAT QR GENERATION
+
+THIS IS A CORE REQUIREMENT.
+
+The Partner must be able to generate QR codes independently for all seats in their assigned theatre, subject to Super Admin permission.
+
+## 4.1 QR Generation Workflow
+
+Partner workflow:
+
+1. Login to Partner Portal.
+2. Open My Theatres.
+3. Select assigned theatre.
+4. Open Screen Management.
+5. Create or configure screens.
+6. Add seat rows.
+7. Add individual seats.
+8. Save seat layout.
+9. Open QR Code Management.
+10. Select theatre.
+11. Select screen.
+12. Select all seats or selected seats.
+13. Click GENERATE SEAT QR CODES.
+14. Backend generates a unique QR token for each eligible seat.
+15. Display the generated QR codes.
+16. Partner downloads or prints the QR labels.
+17. Partner attaches each QR to the correct physical seat.
+
+## 4.2 QR Generation Interface
+
+Display:
+
+- Theatre Name.
+- Screen Name.
+- Total Seats.
+- Seats with Active QR.
+- Seats without QR.
+- Newly Generated QR.
+- Failed Generation Count.
+
+Example:
+
+Total Seats: 150
+
+Existing Active QR: 120
+
+Pending QR: 30
+
+New QR Generated: 30
+
+Failed: 0
+
+Buttons:
+
+- Generate All Missing QR.
+- Generate Selected QR.
+- View Generated QR.
+- Download QR.
+- Print QR Labels.
+
+## 4.3 QR Code Requirements
+
+Every individual physical seat must have its own unique QR code.
+
+QR URL example:
+
+https://order.inmyscreen.com/seat/SECURE_RANDOM_TOKEN
+
+The QR token must be:
+
+- Cryptographically random.
+- Non-guessable.
+- Unique.
+- Mapped to the correct theatre.
+- Mapped to the correct screen.
+- Mapped to the correct seat.
+
+Store secure token hashes where practical.
+
+Never expose database IDs or sensitive information as trusted QR identity.
+
+The backend must resolve the token to its associated seat.
+
+## 4.4 Duplicate Prevention
+
+The system must:
+
+- Generate only missing QR codes.
+- Prevent duplicate active QR codes for the same seat.
+- Use database unique indexes.
+- Make generation idempotent.
+- Support safe bulk generation.
+- Handle concurrent generation requests.
+- Maintain QR version history.
+
+Re-running generation must not duplicate existing active QR codes.
+
+## 4.5 Partner QR Downloads
+
+Allow partners to download:
+
+- Individual QR code.
+- Selected QR codes.
+- Screen-wise QR codes.
+- Row-wise QR codes.
+- All QR codes for assigned theatre.
+
+Formats:
+
+- PNG.
+- SVG.
+- PDF.
+- ZIP for bulk downloads.
+
+## 4.6 Partner QR Print Center
+
+Provide a print interface.
+
+Options:
+
+- Select theatre.
+- Select screen.
+- Select rows.
+- Select seats.
+- Select label dimensions.
+- Select labels per A4 page.
+- Preview labels.
+- Download PDF.
+- Print.
+
+Each label must display:
+
+IN MY SCREEN
+
+THEATRE NAME
+
+SCREEN 1
+
+SEAT A1
+
+[UNIQUE QR CODE]
+
+SCAN TO ORDER FOOD
+
+Ensure the generated QR is sharp and scannable after printing.
+
+## 4.7 QR Permissions
+
+Super Admin controls:
+
+- Can View QR.
+- Can Generate QR.
+- Can Download QR.
+- Can Print QR.
+- Can Activate QR.
+- Can Suspend QR.
+- Can Revoke QR.
+- Can Regenerate QR.
+- Can View QR Analytics.
+
+Do not automatically grant every permission.
+
+Use role-based permissions and theatre assignment checks.
+
+---
+
+# 5. ADMIN APPROVAL AND MONITORING
+
+Implement a configurable QR management approval policy.
+
+The Super Admin can choose one of the following policies per partner or theatre:
+
+OPTION A – DIRECT GENERATION
+
+Partner generates QR codes and they become active immediately after backend validation.
+
+OPTION B – ADMIN APPROVAL
+
+Partner generates QR codes. The QR codes remain pending until Admin approves them.
+
+OPTION C – RESTRICTED GENERATION
+
+Only Admin can generate QR codes. Partner can manage seats but cannot generate QR codes.
+
+Default recommendation:
+
+Use OPTION A for trusted partners, with Admin monitoring, audit logs and immediate suspension controls.
+
+The Admin must be able to change the policy at any time.
+
+When a partner creates or changes a seat layout:
+
+- Record who performed the action.
+- Record the date and time.
+- Maintain an audit history.
+- Do not silently modify existing QR mappings.
+- Prevent seat changes that would break existing orders or QR codes.
+
+---
+
+# 6. PARTNER ORDER AND BUSINESS MONITORING
+
+Partners must receive orders generated through their assigned theatre's QR codes.
+
+Display:
+
+- Order ID.
+- Customer.
+- Theatre.
+- Screen.
+- Seat.
+- Movie.
+- Show Time.
+- Products.
+- Quantity.
+- Add-ons.
+- Total Amount.
+- Payment Method.
+- Payment Status.
+- Order Status.
+
+Partner can:
+
+- Accept order.
+- Reject order.
+- Set preparation ETA.
+- Start preparing.
+- Mark ready.
+- Assign delivery staff.
+- Mark out for delivery.
+- Confirm delivery.
+
+All updates must synchronize with the Customer Website and Admin Dashboard.
+
+---
+
+# 7. SUPER ADMIN – DAILY BUSINESS MONITORING
+
+The Super Admin must be able to monitor all partner activities from one place.
+
+Create a menu:
+
+BUSINESS MONITORING
+
+Submenus:
+
+1. Today's Orders.
+2. All Orders.
+3. Partner Performance.
+4. Theatre Performance.
+5. Screen-wise Orders.
+6. Seat-wise Orders.
+7. Daily Sales.
+8. Payment Monitoring.
+9. COD Monitoring.
+10. QR Analytics.
+11. Partner Activity Logs.
+
+The Admin must be able to select a partner and view their business operations.
+
+The Admin must also be able to view all partners together.
+
+Provide filters:
+
+- Date.
+- Partner.
+- Theatre.
+- Screen.
+- Order Status.
+- Payment Method.
+- Payment Status.
+
+Show accurate backend data, not mock data.
+
+The Admin must have read access to all authorized operational information and controlled actions for resolving issues.
+
+Do not allow the Admin dashboard to silently alter completed financial records.
+
+---
+
+# 8. ROLE-BASED ACCESS CONTROL
+
+Implement three distinct permission levels.
+
+## SUPER ADMIN
+
+Can:
+
+- Create partners.
+- Create partner login credentials.
+- Assign theatres.
+- Manage all theatres.
+- View all screens.
+- View all seats.
+- Generate all QR codes.
+- View partner-generated QR codes.
+- Approve QR codes if approval mode is enabled.
+- Revoke QR codes.
+- Manage partner permissions.
+- Monitor all orders.
+- Monitor all payments.
+- Monitor all sales.
+- Manage platform fees.
+- Manage settlements.
+- Manage withdrawals.
+- View reports.
+- Suspend partners.
+
+## PARTNER OWNER
+
+Can:
+
+- Login with assigned credentials.
+- View assigned theatres.
+- Manage permitted theatre information.
+- Create and manage screens.
+- Create and manage seat rows.
+- Add individual seats.
+- Create visual seat layouts.
+- Generate seat QR codes if permitted.
+- Download QR codes if permitted.
+- Print QR labels if permitted.
+- View assigned QR analytics.
+- Manage food products.
+- Receive and manage orders.
+- View assigned sales and finances.
+- Manage authorized staff.
+
+## PARTNER STAFF
+
+Permissions depend on the staff role.
+
+Examples:
+
+- Manager.
+- Canteen Manager.
+- Kitchen Staff.
+- Delivery Staff.
+- Accountant.
+
+A Kitchen Staff member must not automatically have permission to change theatre seat layouts or regenerate QR codes.
+
+All authorization must be verified by the backend, not just hidden in frontend UI.
+
+---
+
+# 9. DATABASE ARCHITECTURE
+
+Inspect existing MongoDB models before adding collections.
+
+Reuse existing collections wherever possible.
+
+Required entities:
+
+- users.
+- partners.
+- partnerStaff.
+- theatres.
+- theatreScreens.
+- theatreSeats.
+- seatQRCodes.
+- qrScanLogs.
+- showSessions.
+- orders.
+- payments.
+- platformFees.
+- settlements.
+- auditLogs.
+- roles.
+- permissions.
+- systemSettings.
+
+Important relationships:
+
+Partner:
+- partnerId.
+- userId.
+- assignedTheatreIds.
+- status.
+- permissions.
+- qrGenerationPolicy.
+
+Theatre:
+- theatreId.
+- partnerId or authorized assignment references.
+- name.
+- address.
+- status.
+
+Screen:
+- screenId.
+- theatreId.
+- screenName.
+- seatCapacity.
+- status.
+
+Seat:
+- seatId.
+- theatreId.
+- screenId.
+- rowName.
+- seatNumber.
+- seatType.
+- position.
+- status.
+
+Seat QR:
+- qrId.
+- theatreId.
+- screenId.
+- seatId.
+- secureTokenHash.
+- qrVersion.
+- status.
+- generatedBy.
+- generatedAt.
+- revokedAt.
+- approvalStatus.
+- lastScannedAt.
+
+Maintain proper indexes, relationships and audit records.
+
+Use transactions where multiple related records must change atomically.
+
+---
+
+# 10. API REQUIREMENTS
+
+Inspect existing API routes and reuse them.
+
+Implement missing endpoints consistently.
+
+Partner:
+
+GET /api/v1/partner/theatres
+
+POST /api/v1/partner/theatres/:theatreId/screens
+
+GET /api/v1/partner/theatres/:theatreId/screens
+
+POST /api/v1/partner/screens/:screenId/seats/bulk
+
+GET /api/v1/partner/screens/:screenId/seats
+
+PUT /api/v1/partner/seats/:seatId
+
+POST /api/v1/partner/qr/generate
+
+POST /api/v1/partner/qr/generate-bulk
+
+GET /api/v1/partner/qr
+
+GET /api/v1/partner/qr/:qrId
+
+GET /api/v1/partner/qr/download
+
+GET /api/v1/partner/qr/analytics
+
+Admin:
+
+POST /api/v1/admin/partners
+
+GET /api/v1/admin/partners
+
+PUT /api/v1/admin/partners/:partnerId
+
+POST /api/v1/admin/partners/:partnerId/reset-password
+
+POST /api/v1/admin/partners/:partnerId/assign-theatre
+
+GET /api/v1/admin/partners/:partnerId/activity
+
+GET /api/v1/admin/qr
+
+POST /api/v1/admin/qr/generate
+
+POST /api/v1/admin/qr/:qrId/approve
+
+POST /api/v1/admin/qr/:qrId/revoke
+
+POST /api/v1/admin/qr/:qrId/regenerate
+
+GET /api/v1/admin/business-monitoring
+
+GET /api/v1/admin/partner-performance
+
+GET /api/v1/admin/theatre-performance
+
+These are reference contracts. Adapt them to the existing backend architecture and avoid creating duplicate routes.
+
+---
+
+# 11. SECURITY AND DATA ISOLATION
+
+This is mandatory.
+
+1. Partner can access only assigned theatres.
+2. Partner cannot access another partner's seats.
+3. Partner cannot access another partner's QR codes.
+4. Partner cannot access another partner's orders or financial records.
+5. Partner cannot modify their own permissions.
+6. Partner cannot create Super Admin accounts.
+7. QR generation must verify theatre ownership or assignment.
+8. Admin permissions must be checked on the backend.
+9. QR tokens must be secure and non-guessable.
+10. Revoked QR codes must immediately become invalid.
+11. Every important action must be audited.
+12. Protect against IDOR and cross-tenant access.
+13. Use rate limits for QR generation and validation.
+14. Protect against duplicate generation requests.
+15. Use secure authentication and password hashing.
+
+Never trust a partner-submitted theatreId without checking the authenticated partner's assignment.
+
+Every partner API must enforce tenant-level data isolation.
+
+---
+
+# 12. UI/UX REQUIREMENTS
+
+SUPER ADMIN UI:
+
+- Premium professional dashboard.
+- Partner management.
+- Theatre assignment interface.
+- Central QR monitoring.
+- Business analytics.
+- Order monitoring.
+- Finance dashboard.
+- Audit history.
+
+PARTNER UI:
+
+- Simple, clean and responsive dashboard.
+- My Theatres.
+- Screen management.
+- Visual seat layout builder.
+- QR generation center.
+- QR print center.
+- Live order board.
+- Kitchen management.
+- Product management.
+- Sales and finance.
+
+Provide clear action buttons, confirmations, loading indicators and success/error messages.
+
+Make the QR generation process easy enough for a theatre owner to use without technical knowledge.
+
+---
+
+# 13. COMPLETE BUSINESS WORKFLOW
+
+SUPER ADMIN:
+
+1. Logs into Admin Dashboard.
+2. Creates a new Partner account.
+3. Generates Partner ID.
+4. Creates User ID and temporary password.
+5. Assigns one or more theatres.
+6. Enables required permissions.
+7. Provides login credentials to Partner.
+
+PARTNER:
+
+1. Logs into Partner Portal.
+2. Changes temporary password.
+3. Opens assigned theatre.
+4. Creates screens.
+5. Adds seat rows.
+6. Adds individual seats.
+7. Arranges the visual seat layout.
+8. Saves seat configuration.
+9. Opens QR Code Management.
+10. Selects theatre and screen.
+11. Generates unique QR codes for all seats or selected seats.
+12. Downloads QR codes.
+13. Prints QR labels.
+14. Attaches QR codes to the correct physical seats.
+15. Adds food products and manages menu.
+16. Receives customer orders.
+17. Prepares and delivers food.
+
+CUSTOMER:
+
+1. Scans the seat QR using Google Lens.
+2. Opens the IN MY SCREEN Customer Website.
+3. Backend validates the seat.
+4. Customer sees the correct theatre and seat.
+5. Customer selects food.
+6. Customer pays online or selects COD.
+7. Partner receives the order.
+8. Food is delivered to the correct seat.
+
+SUPER ADMIN MONITORING:
+
+1. Views all partners.
+2. Checks partner account status.
+3. Checks theatre and screen setup.
+4. Monitors QR generation.
+5. Views QR scans.
+6. Checks daily orders.
+7. Checks sales and payments.
+8. Checks COD collections.
+9. Monitors platform fees.
+10. Monitors settlements and withdrawals.
+11. Suspends or changes partner permissions if required.
+
+---
+
+# 14. TESTING REQUIREMENTS
+
+Test:
+
+- Admin creates partner.
+- Unique Partner ID generation.
+- Temporary password generation.
+- First-login password reset.
+- Theatre assignment.
+- Multiple theatre assignment.
+- Partner isolation.
+- Screen creation.
+- Bulk seat creation.
+- Seat layout changes.
+- Partner QR generation.
+- Duplicate QR prevention.
+- QR download.
+- QR printing.
+- Admin QR monitoring.
+- QR revocation.
+- QR regeneration.
+- QR approval policy.
+- Unauthorized theatre access.
+- Partner account suspension.
+- Live order monitoring.
+- Sales and payment monitoring.
+
+All workflows must be tested using real backend data.
+
+---
+
+# 15. STRICT IMPLEMENTATION INSTRUCTIONS
+
+Before development:
+
+1. Inspect the complete existing project.
+2. Inspect existing Admin Dashboard.
+3. Inspect existing Partner Portal.
+4. Inspect existing authentication system.
+5. Inspect existing theatre, screen and seat models.
+6. Inspect existing QR generation system.
+7. Inspect existing Customer Website.
+8. Inspect existing backend APIs.
+9. Identify reusable modules.
+10. Prepare a safe migration and implementation plan.
+
+Do not rebuild working modules unnecessarily.
+
+Do not break the existing Customer Website, React Native Customer App, Partner Portal or Admin Dashboard.
+
+Implement only the required changes while preserving existing functionality.
+
+Do not use mock data for production features.
+
+Do not leave non-functional buttons or placeholder workflows.
+
+Provide complete API integration, validation, database changes, authorization, error handling and automated tests.
+
+---
+
+# FINAL OBJECTIVE
+
+IN MY SCREEN must work as a centralized platform where the Super Admin controls the business and partners independently manage their assigned theatres.
+
+The Super Admin creates partner accounts, provides login credentials, assigns theatres and monitors all operations.
+
+The partner independently creates screens, configures individual seats, generates unique QR codes, downloads and prints them, and manages theatre food orders.
+
+The Super Admin retains complete visibility and authority over all partners, theatres, seats, QR codes, orders, payments and financial records.
+
+**The final system must be secure, scalable, partner-friendly, easy to operate and fully integrated.**
