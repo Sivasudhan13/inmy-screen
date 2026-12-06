@@ -444,6 +444,87 @@ adminQrRouter.post(
 );
 
 // --- CUSTOMER QR VALIDATION & SEAT SESSION ---
+customerQrRouter.get(
+  '/demo-seat',
+  asyncHandler(async (_req, res) => {
+    const theatre =
+      (await Theatre.findOne({ theatreCode: 'IMC001', isActive: true, operatingStatus: 'active' })) ||
+      (await Theatre.findOne({ isActive: true, operatingStatus: 'active' }));
+    if (!theatre) {
+      throw new AppError('Demo theatre IN MY CINEMAS is not available', 404, 'DEMO_THEATRE_NOT_FOUND');
+    }
+
+    const screen = await TheatreScreen.findOne({ theatreId: theatre._id, isActive: true }).sort({ screenNumber: 1 });
+    if (!screen) throw new AppError('No active screen found', 404, 'SCREEN_NOT_FOUND');
+
+    const seat = await TheatreSeat.findOne({
+      screenId: screen._id,
+      isActive: true,
+      isAisleGap: false,
+      isAvailable: true,
+    }).sort({ gridRow: 1, gridCol: 1 });
+    if (!seat) throw new AppError('No active seat found', 404, 'SEAT_NOT_FOUND');
+
+    const qr = await SeatQRCode.findOne({ seatId: seat._id, status: { $in: ['active', 'generated'] } });
+    if (!qr) throw new AppError('No active QR found for demo seat', 404, 'QR_NOT_FOUND');
+
+    const now = new Date();
+    let activeShow = await ShowSession.findOne({
+      screenId: screen._id,
+      status: 'active',
+      endTime: { $gte: now },
+      isOrderingAllowed: true,
+    }).sort({ startTime: 1 });
+
+    if (!activeShow) {
+      activeShow = await ShowSession.create({
+        theatreId: theatre._id,
+        screenId: screen._id,
+        movieTitle: 'Now Showing',
+        showTimeLabel: 'Open',
+        startTime: now,
+        endTime: new Date(now.getTime() + 12 * 60 * 60 * 1000),
+        orderingCutoffTime: new Date(now.getTime() + 12 * 60 * 60 * 1000),
+        isOrderingAllowed: true,
+        status: 'active',
+      });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        verified: true,
+        isDemoEntry: true,
+        qrId: qr._id,
+        theatre: {
+          id: theatre._id,
+          name: theatre.name,
+          city: theatre.city,
+          codEnabled: theatre.codEnabled,
+          logoUrl: theatre.logoUrl,
+        },
+        screen: {
+          id: screen._id,
+          name: screen.name,
+        },
+        seat: {
+          id: seat._id,
+          seatCode: seat.seatCode,
+          rowLabel: seat.rowLabel,
+          seatType: seat.seatType,
+        },
+        showSession: {
+          id: activeShow._id,
+          movieTitle: activeShow.movieTitle,
+          showTimeLabel: activeShow.showTimeLabel,
+          orderingCutoffTime: activeShow.orderingCutoffTime,
+          endTime: activeShow.endTime,
+        },
+      },
+    });
+  })
+);
+
 customerQrRouter.post(
   '/validate',
   optionalAuthenticate,

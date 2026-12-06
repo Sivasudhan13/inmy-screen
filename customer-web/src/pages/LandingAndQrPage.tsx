@@ -6,9 +6,46 @@ import { useSession, VerifiedSeatInfo } from '../context/SessionContext';
 import { CustomerFooter } from '../components/CustomerFooter';
 
 export function LandingPage() {
-  const { verifiedSeat } = useSession();
+  const { verifiedSeat, user, setAuthSession, setVerifiedSeat, theme, toggleTheme } = useSession();
   const navigate = useNavigate();
+
+  const [fullName, setFullName] = useState(user?.fullName || '');
+  const [mobileNumber, setMobileNumber] = useState(user?.mobileNumber || '');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [showQrInput, setShowQrInput] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
+
+  const handleQuickStart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (fullName.trim().length < 2) {
+      setFormError('Please enter your full name.');
+      return;
+    }
+    if (mobileNumber.replace(/\D/g, '').length < 10) {
+      setFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const [authRes, demoRes] = await Promise.all([
+        api.post('/auth/customer/quick-checkout', {
+          fullName: fullName.trim(),
+          mobileNumber: mobileNumber.trim(),
+        }),
+        api.get('/qr/demo-seat'),
+      ]);
+      setAuthSession(authRes.data.data.token, authRes.data.data.user);
+      setVerifiedSeat(demoRes.data.data as VerifiedSeatInfo);
+      navigate('/menu');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      setFormError(msg || 'Unable to load menu right now. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleManualGo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,7 +54,15 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFF8EE] flex flex-col items-center justify-center p-5">
+    <div className="min-h-screen bg-[#0B0B0B] text-[#FFF8EE] flex flex-col items-center justify-center p-5 relative">
+      <button
+        onClick={toggleTheme}
+        aria-label="Toggle Theme"
+        className="absolute top-4 right-4 p-2.5 rounded-full bg-[#151515] border border-white/10 text-[#FFF8EE]"
+      >
+        {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      </button>
+
       <div className="max-w-md w-full bg-[#151515] border border-white/10 rounded-3xl p-7 text-center space-y-5 shadow-2xl">
         <div className="w-16 h-16 rounded-2xl bg-[#E53935] mx-auto flex items-center justify-center font-black text-2xl text-white">
           IM
@@ -29,38 +74,77 @@ export function LandingPage() {
           </p>
         </div>
 
-        <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 text-left space-y-2 text-xs text-[#FFF8EE]/85">
-          <div className="font-bold text-[#FFF8EE] flex items-center gap-2">
-            <QrCode className="w-4 h-4 text-[#E53935]" /> How to Order
+        <form onSubmit={handleQuickStart} className="space-y-3 text-left">
+          <div>
+            <label className="text-xs font-semibold text-[#777777] block mb-1">Full Name</label>
+            <input
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Enter your name"
+              className="w-full bg-[#0B0B0B] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-[#FFF8EE] focus:outline-none focus:border-[#E53935]"
+            />
           </div>
-          <p>1. Open Google Lens or your phone camera.</p>
-          <p>2. Scan the QR code sticker attached to your theatre seat.</p>
-          <p>3. Tap the link to verify your seat and order food.</p>
-        </div>
+          <div>
+            <label className="text-xs font-semibold text-[#777777] block mb-1">Mobile Number</label>
+            <input
+              required
+              type="tel"
+              value={mobileNumber}
+              onChange={(e) => setMobileNumber(e.target.value)}
+              placeholder="10-digit mobile number"
+              className="w-full bg-[#0B0B0B] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-[#FFF8EE] focus:outline-none focus:border-[#E53935]"
+            />
+          </div>
+
+          {formError && (
+            <div className="p-2.5 rounded-xl bg-[#E53935]/15 border border-[#E53935] text-xs text-[#FFF8EE]">
+              {formError}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-3.5 rounded-xl bg-[#E53935] hover:bg-[#d32f2f] disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition"
+          >
+            {submitting ? 'Loading Menu...' : 'Next'} <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
 
         {verifiedSeat && (
           <Link
             to="/menu"
-            className="w-full py-3.5 rounded-xl bg-[#16834A] text-white font-bold text-sm flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl bg-[#16834A] text-white font-bold text-xs flex items-center justify-center gap-2"
           >
-            Continue Ordering for Seat {verifiedSeat.seat.seatCode} <ArrowRight className="w-4 h-4" />
+            Resume Ordering ({verifiedSeat.theatre.name} • Seat {verifiedSeat.seat.seatCode}) <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         )}
 
-        <form onSubmit={handleManualGo} className="pt-3 border-t border-white/10 space-y-2">
-          <p className="text-[11px] text-[#777777]">Have a seat QR URL or token?</p>
-          <div className="flex gap-2">
-            <input
-              value={tokenInput}
-              onChange={(e) => setTokenInput(e.target.value)}
-              placeholder="Paste QR URL or token..."
-              className="flex-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#FFF8EE]"
-            />
-            <button type="submit" className="px-4 py-2 rounded-xl bg-[#E53935] text-white text-xs font-bold">
-              Verify
-            </button>
-          </div>
-        </form>
+        <div className="pt-2 border-t border-white/10 space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowQrInput((v) => !v)}
+            className="text-xs text-[#777777] hover:text-[#FFF8EE] inline-flex items-center gap-1.5"
+          >
+            <QrCode className="w-3.5 h-3.5 text-[#E53935]" />
+            {showQrInput ? 'Hide Seat QR input' : 'Have a physical Seat QR token? Enter manually'}
+          </button>
+
+          {showQrInput && (
+            <form onSubmit={handleManualGo} className="flex gap-2 pt-1">
+              <input
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                placeholder="Paste QR URL or token..."
+                className="flex-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#FFF8EE]"
+              />
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[#E53935] text-white text-xs font-bold">
+                Verify
+              </button>
+            </form>
+          )}
+        </div>
       </div>
       <CustomerFooter />
     </div>

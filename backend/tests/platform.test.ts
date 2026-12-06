@@ -623,4 +623,27 @@ describe('IN MY SCREEN — Core QR, Security, Order & Finance Flows', () => {
     expect(qrRes.status).toBe(201);
     expect(qrRes.body.data.newQrGenerated).toBe(12);
   });
+
+  test('11. Direct Landing (/) Quick-Checkout + Demo Seat (IN MY CINEMAS) -> Menu -> Cart without disturbing QR flow', async () => {
+    const quickRes = await request(app)
+      .post('/api/v1/auth/customer/quick-checkout')
+      .send({ fullName: 'Walkin Guest', mobileNumber: '9000011111' });
+    expect(quickRes.status).toBe(200);
+    const guestToken = quickRes.body.data.token;
+
+    const demoRes = await request(app).get('/api/v1/qr/demo-seat');
+    expect(demoRes.status).toBe(200);
+    expect(demoRes.body.data.theatre.name).toBe('IN MY CINEMAS');
+    expect(demoRes.body.data.isDemoEntry).toBe(true);
+
+    const menuRes = await request(app).get(`/api/v1/menu/theatre/${demoRes.body.data.theatre.id}`);
+    expect(menuRes.status).toBe(200);
+    expect(menuRes.body.data.products.length).toBeGreaterThan(0);
+
+    const sessRes = await request(app)
+      .post('/api/v1/qr/create-seat-session')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({ qrId: demoRes.body.data.qrId });
+    expect(sessRes.status).toBe(201);
+  });
 });
