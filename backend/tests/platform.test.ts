@@ -754,4 +754,46 @@ describe('IN MY SCREEN — Core QR, Security, Order & Finance Flows', () => {
     expect(resRes.status).toBe(200);
     expect(resRes.body.data.status).toBe('resolved');
   });
+
+  test('15. Partner creates Staff ID & password -> Staff logs in -> FIFO order accept & stage progression', async () => {
+    const createStaffRes = await request(app)
+      .post('/api/v1/partner/staff')
+      .set('Authorization', `Bearer ${partnerToken}`)
+      .send({
+        theatreId,
+        staffCode: 'STF101',
+        name: 'Delivery Ravi',
+        email: 'ravi.staff@theatre.com',
+        phone: '9888877777',
+        password: 'StaffPassword123',
+        staffRole: 'delivery',
+      });
+    expect(createStaffRes.status).toBe(201);
+    expect(createStaffRes.body.data.staffCode).toBe('STF101');
+
+    const staffLoginRes = await request(app).post('/api/v1/auth/partner/login').send({
+      email: 'STF101',
+      password: 'StaffPassword123',
+    });
+    expect(staffLoginRes.status).toBe(200);
+    expect(staffLoginRes.body.data.actorType).toBe('staff');
+    expect(staffLoginRes.body.data.staff.staffCode).toBe('STF101');
+    const staffToken = staffLoginRes.body.data.token;
+
+    const queueRes = await request(app)
+      .get('/api/v1/partner/orders?sort=asc')
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(queueRes.status).toBe(200);
+    expect(queueRes.body.data.length).toBeGreaterThanOrEqual(1);
+    const firstOrderId = queueRes.body.data[0]._id;
+
+    for (const nextStatus of ['preparing', 'ready', 'out_for_delivery', 'delivered']) {
+      const stRes = await request(app)
+        .patch(`/api/v1/partner/orders/${firstOrderId}/status`)
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({ status: nextStatus });
+      expect(stRes.status).toBe(200);
+      expect(stRes.body.data.status).toBe(nextStatus);
+    }
+  });
 });

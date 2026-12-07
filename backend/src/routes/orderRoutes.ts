@@ -321,9 +321,10 @@ partnerOrderRouter.get(
       if (p && !p.permissions.canViewCustomerPhone) canViewPhone = false;
     }
 
+    const sortDir = req.query.sort === 'asc' ? 1 : -1;
     const orders = await Order.find(filter)
       .populate('customerId', canViewPhone ? 'fullName mobileNumber email' : 'fullName')
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: sortDir })
       .limit(200);
 
     const orderIds = orders.map((o) => o._id);

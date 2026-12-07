@@ -304,7 +304,10 @@ router.get(
   requireActor('partner', 'admin'),
   asyncHandler(async (req, res) => {
     const filter = req.auth!.actorType === 'admin' ? {} : { partnerId: req.auth!.sub };
-    const staff = await PartnerStaff.find(filter).select('-passwordHash');
+    const staff = await PartnerStaff.find(filter)
+      .select('-passwordHash')
+      .populate('theatreId', 'name theatreCode')
+      .sort({ createdAt: -1 });
     res.json({ success: true, data: staff });
   })
 );
@@ -315,6 +318,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const schema = z.object({
       theatreId: z.string(),
+      staffCode: z.string().trim().min(3).max(20).optional(),
       name: z.string().min(2),
       email: z.string().email(),
       phone: z.string().min(8),
@@ -325,7 +329,10 @@ router.post(
     const body = schema.parse(req.body);
     assertTheatreAccess(req.auth!, body.theatreId);
 
+    const staffCode = (body.staffCode || generateRef('STF')).toUpperCase();
+
     const staff = await PartnerStaff.create({
+      staffCode,
       partnerId: req.auth!.actorType === 'partner' ? req.auth!.sub : req.body.partnerId,
       theatreId: body.theatreId,
       name: body.name,
@@ -336,7 +343,37 @@ router.post(
       permittedModules: body.permittedModules || ['orders'],
     });
 
-    res.status(201).json({ success: true, data: { ...staff.toObject(), passwordHash: undefined } });
+    const populated = await PartnerStaff.findById(staff._id)
+      .select('-passwordHash')
+      .populate('theatreId', 'name theatreCode');
+
+    res.status(201).json({ success: true, data: populated });
+  })
+);
+
+router.patch(
+  '/staff/:id',
+  requireActor('partner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      isActive: z.boolean().optional(),
+      password: z.string().min(6).optional(),
+      staffRole: z.enum(['manager', 'kitchen', 'delivery', 'cashier']).optional(),
+    });
+    const body = schema.parse(req.body);
+    const staff = await PartnerStaff.findById(req.params.id);
+    if (!staff) throw new AppError('Staff not found', 404, 'STAFF_NOT_FOUND');
+    assertTheatreAccess(req.auth!, String(staff.theatreId));
+
+    if (typeof body.isActive === 'boolean') staff.isActive = body.isActive;
+    if (body.staffRole) staff.staffRole = body.staffRole;
+    if (body.password) staff.passwordHash = await hashPassword(body.password);
+    await staff.save();
+
+    const updated = await PartnerStaff.findById(staff._id)
+      .select('-passwordHash')
+      .populate('theatreId', 'name theatreCode');
+    res.json({ success: true, data: updated });
   })
 );
 

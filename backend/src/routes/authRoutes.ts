@@ -435,7 +435,10 @@ router.post(
       });
     }
 
-    const staff = await PartnerStaff.findOne({ email: identifier, isActive: true });
+    const staff = await PartnerStaff.findOne({
+      $or: [{ email: identifier }, { staffCode: identifier.toUpperCase() }],
+      isActive: true,
+    });
     if (!staff) throw new AppError('Invalid partner or staff credentials', 401, 'INVALID_CREDENTIALS');
 
     const validStaff = await verifyPassword(password, staff.passwordHash);
@@ -456,6 +459,7 @@ router.post(
         actorType: 'staff',
         staff: {
           id: staff._id,
+          staffCode: staff.staffCode,
           name: staff.name,
           email: staff.email,
           staffRole: staff.staffRole,

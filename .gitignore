@@ -49,6 +49,12 @@ customer-app/android/build/
 customer-app/android/local.properties
 customer-app/ios/Pods/
 customer-app/ios/build/
+staff-app/android/.gradle/
+staff-app/android/app/build/
+staff-app/android/app/.cxx/
+staff-app/android/build/
+staff-app/android/local.properties
+doc/razor
 *.keystore
 *.jks
 google-services.json

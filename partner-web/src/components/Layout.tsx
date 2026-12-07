@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronRight,
   Phone,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -110,6 +111,9 @@ export function Layout() {
                 {activeSosCount}
               </span>
             )}
+          </NavLink>
+          <NavLink to="/staff" className={navClass}>
+            <span className="flex items-center gap-3"><Users className="w-4 h-4" /> Staff Accounts</span>
           </NavLink>
 
           {/* Collapsible Theatre Management */}

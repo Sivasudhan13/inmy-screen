@@ -110,6 +110,7 @@ const PartnerSchema = new Schema<IPartner>(
 );
 
 export interface IPartnerStaff extends Document {
+  staffCode?: string;
   partnerId: mongoose.Types.ObjectId;
   theatreId: mongoose.Types.ObjectId;
   name: string;
@@ -125,6 +126,13 @@ export interface IPartnerStaff extends Document {
 
 const PartnerStaffSchema = new Schema<IPartnerStaff>(
   {
+    staffCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      uppercase: true,
+      trim: true,
+    },
     partnerId: { type: Schema.Types.ObjectId, ref: 'Partner', required: true, index: true },
     theatreId: { type: Schema.Types.ObjectId, ref: 'Theatre', required: true, index: true },
     name: { type: String, required: true, trim: true },
