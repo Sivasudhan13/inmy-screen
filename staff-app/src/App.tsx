@@ -1,18 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StatusBar, StyleSheet, View } from 'react-native';
+import { SafeAreaView, StatusBar, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
 import { API_ORIGIN, STAFF_TOKEN_KEY, STAFF_USER_KEY } from './config/api';
+import { SplashScreen } from './screens/SplashScreen';
 import { LoginScreen, StaffProfile } from './screens/LoginScreen';
 import { StaffQueueScreen } from './screens/StaffQueueScreen';
 
 export default function App() {
   const [booting, setBooting] = useState(true);
+  const [splashMinDone, setSplashMinDone] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [staff, setStaff] = useState<StaffProfile | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
+    const timer = setTimeout(() => setSplashMinDone(true), 1500);
     Promise.all([
       AsyncStorage.getItem(STAFF_TOKEN_KEY),
       AsyncStorage.getItem(STAFF_USER_KEY),
@@ -24,6 +27,7 @@ export default function App() {
         }
       })
       .finally(() => setBooting(false));
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -51,11 +55,12 @@ export default function App() {
     setStaff(null);
   };
 
-  if (booting) {
+  if (booting || !splashMinDone) {
     return (
-      <View style={styles.boot}>
-        <ActivityIndicator size="large" color="#C81E2B" />
-      </View>
+      <SafeAreaView style={styles.root}>
+        <StatusBar barStyle="light-content" backgroundColor="#0B0C0E" />
+        <SplashScreen />
+      </SafeAreaView>
     );
   }
 
@@ -73,5 +78,4 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0B0C0E' },
-  boot: { flex: 1, backgroundColor: '#0B0C0E', justifyContent: 'center', alignItems: 'center' },
 });

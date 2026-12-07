@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -10,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { api } from '../config/api';
+
+const LOGO = require('../assets/logo.png');
 
 export interface StaffProfile {
   id: string;
@@ -61,8 +64,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       style={styles.container}
     >
       <View style={styles.card}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>IN MY SCREEN · STAFF</Text>
+        <View style={styles.logoRow}>
+          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>IN MY SCREEN · STAFF</Text>
+          </View>
         </View>
         <Text style={styles.title}>Staff Order Portal</Text>
         <Text style={styles.subtitle}>
@@ -132,7 +138,17 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 5,
+  },
+  logoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     marginBottom: 14,
+  },
+  logo: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
   },
   badgeText: {
     color: '#F87171',
