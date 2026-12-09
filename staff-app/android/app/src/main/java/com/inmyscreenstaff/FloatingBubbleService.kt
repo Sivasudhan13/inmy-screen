@@ -124,9 +124,8 @@ class FloatingBubbleService : Service() {
     bubbleView?.background = bg
 
     val parts = mutableListOf<String>()
-    if (sosCount > 0) parts.add("🚨 SOS: $sosCount")
-    if (ordersCount > 0) parts.add("🍿 Orders: $ordersCount")
-    if (parts.isEmpty()) parts.add("🟢 IMS Online")
+    parts.add("🍿 Orders: $ordersCount")
+    parts.add("🚨 SOS: $sosCount")
     labelView?.text = parts.joinToString("  •  ")
   }
 

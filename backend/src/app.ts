@@ -85,8 +85,8 @@ export function createApp() {
   app.use('/api/v1/orders', customerOrderRouter);
   app.use('/api/v1/partner/menu', partnerMenuRouter);
   app.use('/api/v1/partner/orders', partnerOrderRouter);
-  app.use('/api/v1/partner', partnerTheatreQrRoutes);
   app.use('/api/v1/partner', partnerRoutes);
+  app.use('/api/v1/partner', partnerTheatreQrRoutes);
   app.use('/api/v1/payments', paymentRoutes);
   app.use('/api/v1/reports', reportRoutes);
   app.use('/api/v1/ads', adRoutes);
