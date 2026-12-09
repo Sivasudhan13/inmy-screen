@@ -36,7 +36,7 @@ export default function App() {
       setSocket(null);
       return;
     }
-    const s = io(API_ORIGIN, { auth: { token }, transports: ['websocket'] });
+    const s = io(API_ORIGIN, { auth: { token }, transports: ['polling', 'websocket'] });
     setSocket(s);
     return () => {
       s.disconnect();

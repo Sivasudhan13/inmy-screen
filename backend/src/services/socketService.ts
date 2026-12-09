@@ -35,6 +35,9 @@ export function initSocketIO(httpServer: HttpServer, corsOrigins: string[]): Ser
       } else if (auth.actorType === 'admin') {
         socket.join('admin:global');
       } else if ((auth.actorType === 'partner' || auth.actorType === 'staff') && auth.theatreIds) {
+        if (auth.actorType === 'staff') {
+          socket.join(`staff:${auth.sub}`);
+        }
         auth.theatreIds.forEach((tid) => {
           socket.join(`theatre:${tid}`);
           socket.join(`kitchen:${tid}`);

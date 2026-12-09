@@ -7,11 +7,14 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
+  Vibration,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Socket } from 'socket.io-client';
 import { api } from '../config/api';
 import { StaffProfile } from './LoginScreen';
@@ -80,6 +83,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const [todayStatus, setTodayStatus] = useState<string>('');
   const [deliveryOtpInput, setDeliveryOtpInput] = useState('');
   const [overlayAllowed, setOverlayAllowed] = useState(true);
+  const [imsOnline, setImsOnline] = useState(true);
   const [feedbackSummary, setFeedbackSummary] = useState<{ avgRating: number; count: number; feedbacks: any[] } | null>(null);
   const [liveBanner, setLiveBanner] = useState<{ title: string; body: string; isSos?: boolean } | null>(null);
 
@@ -134,25 +138,44 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   useEffect(() => {
     fetchOrders();
     fetchRoleExtras();
-  }, [fetchOrders, fetchRoleExtras]);
+    const poll = setInterval(() => {
+      if (!socket?.connected) {
+        fetchOrders();
+        fetchRoleExtras();
+      }
+    }, 12000);
+    return () => clearInterval(poll);
+  }, [fetchOrders, fetchRoleExtras, socket]);
+
+  useEffect(() => {
+    AsyncStorage.getItem('ims_bubble_online').then((v) => {
+      if (v === 'false') setImsOnline(false);
+    });
+  }, []);
 
   useEffect(() => {
     if (!socket) return;
     const onOrderEvent = () => {
+      Vibration.vibrate(250);
       fetchOrders();
     };
     const onNotif = (n: { title?: string; body?: string; type?: string }) => {
-      if (n?.title) setLiveBanner({ title: n.title, body: n.body || '', isSos: n.type === 'sos_alert' });
+      if (n?.title) {
+        Vibration.vibrate(n.type === 'sos_alert' ? [0, 500, 200, 500] : 250);
+        setLiveBanner({ title: n.title, body: n.body || '', isSos: n.type === 'sos_alert' });
+      }
       fetchRoleExtras();
     };
     const onRoleNotif = (payload: { roles?: string[]; title?: string; body?: string; type?: string }) => {
       if (payload?.roles?.includes(role) && payload.title) {
+        Vibration.vibrate(payload.type === 'sos_alert' ? [0, 500, 200, 500] : 250);
         setLiveBanner({ title: payload.title, body: payload.body || '', isSos: payload.type === 'sos_alert' });
         fetchRoleExtras();
       }
     };
     const onSos = (alert: any) => {
       if (isManager) {
+        Vibration.vibrate([0, 500, 200, 500]);
         setLiveBanner({
           title: `🚨 SOS Alert — Seat ${alert?.seatCode || 'Unknown'}`,
           body: `${alert?.customerName || 'Customer'} (${alert?.customerPhone || ''})`,
@@ -219,6 +242,10 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const activeSosCount = sosAlerts.filter((a) => a.status === 'active').length;
 
   const syncFloatingBubble = useCallback(() => {
+    if (!imsOnline) {
+      NativeModules.FloatingBubble?.stopBubble?.();
+      return;
+    }
     NativeModules.FloatingBubble?.canDrawOverlays?.()
       .then((ok: boolean) => {
         setOverlayAllowed(ok);
@@ -227,7 +254,23 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
         }
       })
       .catch(() => {});
-  }, [activeQueue.length, activeSosCount, isManager]);
+  }, [activeQueue.length, activeSosCount, isManager, imsOnline]);
+
+  const toggleImsOnline = async (nextVal: boolean) => {
+    setImsOnline(nextVal);
+    await AsyncStorage.setItem('ims_bubble_online', String(nextVal));
+    if (!nextVal) {
+      NativeModules.FloatingBubble?.stopBubble?.();
+    } else {
+      const ok = await NativeModules.FloatingBubble?.canDrawOverlays?.().catch(() => false);
+      setOverlayAllowed(!!ok);
+      if (!ok) {
+        NativeModules.FloatingBubble?.requestOverlayPermission?.();
+      } else {
+        NativeModules.FloatingBubble?.updateCounts?.(activeQueue.length, isManager ? activeSosCount : 0);
+      }
+    }
+  };
 
   useEffect(() => {
     syncFloatingBubble();
@@ -278,16 +321,29 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
     <View style={styles.screen}>
       {/* Top Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>{staff.name}</Text>
-          <Text style={styles.headerSub}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.headerTitle} numberOfLines={1}>{staff.name}</Text>
+          <Text style={styles.headerSub} numberOfLines={1}>
             {staff.staffCode ? `${staff.staffCode} · ` : ''}
-            {staff.staffRole.toUpperCase()} · {activeQueue.length} Active in Queue
+            {staff.staffRole.toUpperCase()} · {activeQueue.length} Active
           </Text>
         </View>
-        <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#0B0C0E', borderRadius: 20, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: imsOnline ? '#059669' : 'rgba(255,255,255,0.15)' }}>
+            <Text style={{ color: imsOnline ? '#10B981' : '#9CA3AF', fontSize: 10, fontWeight: '800', marginRight: 4 }}>
+              {imsOnline ? 'ONLINE' : 'OFFLINE'}
+            </Text>
+            <Switch
+              value={imsOnline}
+              onValueChange={toggleImsOnline}
+              trackColor={{ false: '#374151', true: '#059669' }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+          <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Today's Self Attendance Check-in + Floating Bubble Permission */}
