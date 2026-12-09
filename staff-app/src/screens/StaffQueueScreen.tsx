@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   AppState,
+  Linking,
   NativeModules,
   RefreshControl,
   ScrollView,
@@ -77,6 +78,9 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [tab, setTab] = useState<'queue' | 'completed' | 'sos' | 'stock' | 'team' | 'my_info'>('queue');
   const [sosAlerts, setSosAlerts] = useState<any[]>([]);
+  const [sosUpdatingId, setSosUpdatingId] = useState<string | null>(null);
+  const [sosNow, setSosNow] = useState(Date.now());
+  const sosTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [kitchenStocks, setKitchenStocks] = useState<any[]>([]);
   const [teamStaff, setTeamStaff] = useState<any[]>([]);
   const [mySummary, setMySummary] = useState<{ staff?: any; attendance?: any[]; todayAttendance?: any; notifications?: any[] } | null>(null);
@@ -189,6 +193,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
         body: `${alert?.customerName || 'Customer'} (${alert?.customerPhone || ''})`,
         isSos: true,
       });
+      setTab('sos');
       fetchRoleExtras();
     };
     socket.on('order:created', onOrderEvent);
@@ -204,6 +209,12 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       socket.off('sos:alert', onSos);
     };
   }, [socket, fetchOrders, fetchRoleExtras, role, isManager]);
+
+  // Tick every 30s so elapsed-time labels stay current
+  useEffect(() => {
+    sosTimerRef.current = setInterval(() => setSosNow(Date.now()), 30_000);
+    return () => { if (sosTimerRef.current) clearInterval(sosTimerRef.current); };
+  }, []);
 
   const { activeQueue, completedList } = useMemo(() => {
     const allActiveStatuses = ['placed', 'received', 'accepted', 'preparing', 'ready', 'out_for_delivery'];
@@ -253,6 +264,26 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   };
 
   const activeSosCount = sosAlerts.filter((a) => a.status !== 'resolved').length;
+
+  const elapsedLabel = (createdAt: string) => {
+    const diff = Math.floor((sosNow - new Date(createdAt).getTime()) / 60000);
+    if (diff < 1) return 'Just now';
+    if (diff < 60) return `${diff}m ago`;
+    const h = Math.floor(diff / 60);
+    return `${h}h ${diff % 60}m ago`;
+  };
+
+  const handleSosAction = async (id: string, status: 'acknowledged' | 'resolved') => {
+    setSosUpdatingId(id);
+    try {
+      await api.patch(`/partner/sos-alerts/${id}`, { status });
+      await fetchRoleExtras();
+    } catch (err: any) {
+      Alert.alert('Failed', err?.response?.data?.error?.message || 'Could not update SOS alert.');
+    } finally {
+      setSosUpdatingId(null);
+    }
+  };
 
   const syncFloatingBubble = useCallback(() => {
     if (!imsOnline) {
@@ -439,44 +470,184 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
         }
       >
         {tab === 'sos' ? (
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12 }}>
+            {/* Summary header */}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[
+                { label: 'Active', color: '#C81E2B', count: sosAlerts.filter(a => a.status === 'active').length },
+                { label: 'Acknowledged', color: '#D97706', count: sosAlerts.filter(a => a.status === 'acknowledged').length },
+                { label: 'Resolved', color: '#059669', count: sosAlerts.filter(a => a.status === 'resolved').length },
+              ].map(s => (
+                <View key={s.label} style={{ flex: 1, backgroundColor: '#14161A', borderRadius: 10, padding: 10, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+                  <Text style={{ color: s.color, fontSize: 20, fontWeight: '900' }}>{s.count}</Text>
+                  <Text style={{ color: '#9CA3AF', fontSize: 10, fontWeight: '700', marginTop: 2 }}>{s.label.toUpperCase()}</Text>
+                </View>
+              ))}
+            </View>
+
             {sosAlerts.length === 0 ? (
-              <View style={styles.emptyCard}><Text style={styles.emptySub}>No SOS alerts.</Text></View>
+              <View style={styles.emptyCard}>
+                <Text style={{ fontSize: 32, textAlign: 'center', marginBottom: 8 }}>✅</Text>
+                <Text style={styles.emptyTitle}>No SOS Alerts</Text>
+                <Text style={styles.emptySub}>All clear — no emergency alerts from customers right now.</Text>
+              </View>
             ) : (
-              sosAlerts.map((a) => (
-                <View key={a._id} style={styles.queueItemCard}>
-                  <Text style={styles.incomingOrderNum}>🚨 {a.alertRef} · Seat {a.seatCode || 'N/A'} ({a.screenName || 'Screen'})</Text>
-                  <Text style={styles.incomingMeta}>Name: {a.customerName} · Phone: {a.customerPhone}</Text>
-                  <Text style={styles.incomingMeta}>Theatre: {a.theatreName || 'Assigned Theatre'} · Status: {a.status.toUpperCase()}</Text>
-                  <Text style={styles.incomingMeta}>{a.message}</Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                    {a.status === 'active' ? (
-                      <TouchableOpacity
-                        onPress={async () => {
-                          await api.patch(`/partner/sos-alerts/${a._id}`, { status: 'acknowledged' });
-                          fetchRoleExtras();
-                        }}
-                        style={[styles.acceptMiniBtn, { backgroundColor: '#D97706' }]}
-                      >
-                        <Text style={styles.acceptMiniText}>Acknowledge</Text>
-                      </TouchableOpacity>
-                    ) : null}
-                    {a.status !== 'resolved' ? (
-                      <TouchableOpacity
-                        onPress={async () => {
-                          await api.patch(`/partner/sos-alerts/${a._id}`, { status: 'resolved' });
-                          fetchRoleExtras();
-                        }}
-                        style={[styles.acceptMiniBtn, { backgroundColor: '#059669' }]}
-                      >
-                        <Text style={styles.acceptMiniText}>Mark Resolved</Text>
-                      </TouchableOpacity>
+              sosAlerts.map((a) => {
+                const isActive = a.status === 'active';
+                const isAcked = a.status === 'acknowledged';
+                const isResolved = a.status === 'resolved';
+                const isBusy = sosUpdatingId === a._id;
+
+                return (
+                  <View
+                    key={a._id}
+                    style={{
+                      backgroundColor: '#14161A',
+                      borderRadius: 14,
+                      borderWidth: 1.5,
+                      borderColor: isActive ? '#C81E2B' : isAcked ? '#D97706' : '#059669',
+                      padding: 14,
+                      gap: 10,
+                    }}
+                  >
+                    {/* Top row: ref + status badge + elapsed */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ fontSize: 20 }}>{isActive ? '🚨' : isAcked ? '👀' : '✅'}</Text>
+                        <Text style={{ color: '#F7F3EB', fontWeight: '900', fontSize: 13 }}>{a.alertRef}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 4,
+                          borderRadius: 20,
+                          backgroundColor: isActive ? '#C81E2B22' : isAcked ? '#D9770622' : '#05966922',
+                        }}>
+                          <Text style={{ color: isActive ? '#FCA5A5' : isAcked ? '#FCD34D' : '#6EE7B7', fontSize: 10, fontWeight: '900' }}>
+                            {a.status.toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={{ color: '#6B7280', fontSize: 11 }}>{elapsedLabel(a.createdAt)}</Text>
+                      </View>
+                    </View>
+
+                    {/* Seat + Screen */}
+                    <View style={{ backgroundColor: '#0B0C0E', borderRadius: 10, padding: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <View style={{ backgroundColor: '#C81E2B', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, alignItems: 'center' }}>
+                          <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>SEAT</Text>
+                          <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900', lineHeight: 24 }}>{a.seatCode || '?'}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: '#F7F3EB', fontWeight: '800', fontSize: 13 }}>{a.screenName || 'Screen'}</Text>
+                          <Text style={{ color: '#9CA3AF', fontSize: 11, marginTop: 2 }}>{a.theatreName || 'Theatre'}</Text>
+                          {a.message ? (
+                            <Text style={{ color: '#FCD34D', fontSize: 11, marginTop: 4, fontStyle: 'italic' }}>"{a.message}"</Text>
+                          ) : null}
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Customer info + call button */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: '#F7F3EB', fontWeight: '700', fontSize: 13 }}>{a.customerName}</Text>
+                        <Text style={{ color: '#9CA3AF', fontSize: 12, marginTop: 2 }}>{a.customerPhone}</Text>
+                      </View>
+                      {a.customerPhone ? (
+                        <TouchableOpacity
+                          onPress={() => Linking.openURL(`tel:${a.customerPhone}`)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                            backgroundColor: '#059669',
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Text style={{ fontSize: 14 }}>📞</Text>
+                          <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 12 }}>Call</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+
+                    {/* Action buttons */}
+                    {!isResolved ? (
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        {isActive ? (
+                          <TouchableOpacity
+                            disabled={isBusy}
+                            onPress={() => handleSosAction(a._id, 'acknowledged')}
+                            style={{
+                              flex: 1,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              backgroundColor: '#D97706',
+                              paddingVertical: 12,
+                              borderRadius: 10,
+                              opacity: isBusy ? 0.6 : 1,
+                            }}
+                          >
+                            {isBusy ? (
+                              <ActivityIndicator color="#FFF" size="small" />
+                            ) : (
+                              <>
+                                <Text style={{ fontSize: 14 }}>👀</Text>
+                                <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>Acknowledge</Text>
+                              </>
+                            )}
+                          </TouchableOpacity>
+                        ) : null}
+
+                        <TouchableOpacity
+                          disabled={isBusy}
+                          onPress={() =>
+                            Alert.alert(
+                              'Mark as Resolved?',
+                              `Confirm that the SOS alert for Seat ${a.seatCode || '?'} (${a.customerName}) has been handled.`,
+                              [
+                                { text: 'Cancel', style: 'cancel' },
+                                { text: 'Yes, Resolved ✅', style: 'default', onPress: () => handleSosAction(a._id, 'resolved') },
+                              ]
+                            )
+                          }
+                          style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            backgroundColor: '#059669',
+                            paddingVertical: 12,
+                            borderRadius: 10,
+                            opacity: isBusy ? 0.6 : 1,
+                          }}
+                        >
+                          {isBusy ? (
+                            <ActivityIndicator color="#FFF" size="small" />
+                          ) : (
+                            <>
+                              <Text style={{ fontSize: 14 }}>✅</Text>
+                              <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>Mark Solved</Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
+                      </View>
                     ) : (
-                      <Text style={{ color: '#10B981', fontSize: 11, fontWeight: '800', marginTop: 4 }}>RESOLVED ✓</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 }}>
+                        <Text style={{ fontSize: 14 }}>✅</Text>
+                        <Text style={{ color: '#6EE7B7', fontWeight: '800', fontSize: 12 }}>
+                          RESOLVED {a.resolvedAt ? `· ${elapsedLabel(a.resolvedAt)}` : ''}
+                        </Text>
+                      </View>
                     )}
                   </View>
-                </View>
-              ))
+                );
+              })
             )}
           </View>
         ) : tab === 'stock' ? (
