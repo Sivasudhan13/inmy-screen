@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env';
+import { getFeeConfig } from './services/feeConfigService';
 import { generalApiLimiter } from './middleware/rateLimit';
 import { errorHandler } from './utils/errors';
 import { swaggerSpec } from './config/swagger';
@@ -75,6 +76,10 @@ export function createApp() {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
   // Versioned REST APIs (/api/v1)
+  app.get('/api/v1/public/fee-config', async (_req, res) => {
+    const config = await getFeeConfig();
+    res.json({ success: true, data: config });
+  });
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/admin', adminTheatreRoutes);
   app.use('/api/v1/admin/qr', adminQrRouter);

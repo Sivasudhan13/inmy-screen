@@ -16,6 +16,7 @@ import { authenticate, requireActor, requirePartnerPermission, assertTheatreAcce
 
 import { env } from '../config/env';
 import { calculateOrderFees } from '../utils/pricing';
+import { getFeeConfig } from '../services/feeConfigService';
 import { uploadProductImageFile } from '../services/storageService';
 
 export const menuRouter = Router();
@@ -197,7 +198,8 @@ menuRouter.post(
     }
 
     const netFoodPrice = Number((subtotal - discountAmount).toFixed(2));
-    const fees = body.items.length > 0 ? calculateOrderFees(netFoodPrice, taxAmount) : calculateOrderFees(0, 0);
+    const feeConfig = await getFeeConfig();
+    const fees = body.items.length > 0 ? calculateOrderFees(netFoodPrice, taxAmount, feeConfig) : calculateOrderFees(0, 0, feeConfig);
     res.json({
       success: true,
       data: {

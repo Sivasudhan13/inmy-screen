@@ -24,6 +24,7 @@ import {
 import { api, downloadPdfBlob, resolveMediaUrl } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { CustomerHeader } from '../components/CustomerHeader';
+import { calculateDynamicFees } from '../utils/feePricing';
 import { CustomerFooter } from '../components/CustomerFooter';
 
 type DurationSeconds = 10 | 15 | 20 | 30 | 60;
@@ -167,28 +168,20 @@ export function ScreenAdvertisingPage() {
         : r2(selectedCard.pricePerShow10s * (duration / 10));
 
     const baseAdPrice = r2(perShowRate * totalShows);
-    const transactionFee = r2(baseAdPrice * 0.07);
-    const platformFee = r2(baseAdPrice * 0.01);
-    const infrastructureFee = 6;
-    const applicationFee = r2(baseAdPrice * 0.01);
-    const applicationFeeGst = r2(applicationFee * 0.18);
-    const convenienceFee = r2(transactionFee + platformFee + infrastructureFee + applicationFee);
-    const convenienceFeeGst = r2(convenienceFee * 0.18);
-    const gstAmount = r2(convenienceFeeGst + applicationFeeGst);
-    const totalPayable = r2(baseAdPrice + convenienceFee + gstAmount);
+    const fees = calculateDynamicFees(baseAdPrice, 0);
 
     return {
       totalShows,
       perShowRate,
       baseAdPrice,
-      transactionFee,
-      platformFee,
-      infrastructureFee,
-      applicationFeeWithGst: r2(applicationFee + applicationFeeGst),
-      convenienceFee,
-      convenienceFeeGst,
-      gstAmount,
-      totalPayable,
+      transactionFee: fees.transactionFee,
+      platformFee: fees.platformFee,
+      infrastructureFee: fees.infrastructureFee,
+      applicationFeeWithGst: fees.applicationFeeWithGst,
+      convenienceFee: fees.convenienceFee,
+      convenienceFeeGst: fees.convenienceFeeGst,
+      gstAmount: fees.gstAmount,
+      totalPayable: fees.totalAmount,
     };
   }, [selectedCard, duration, period, showMode, screens]);
 

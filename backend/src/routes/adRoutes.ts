@@ -20,6 +20,7 @@ import {
   AdDurationSeconds,
   calculatePartnerAdQuote,
 } from '../utils/adPricing';
+import { getFeeConfig } from '../services/feeConfigService';
 
 const router = Router();
 
@@ -145,15 +146,19 @@ router.post(
     if (!card) {
       throw new AppError('Ad rate card not found or inactive', 404, 'RATE_CARD_NOT_FOUND');
     }
-    const quote = calculatePartnerAdQuote({
-      pricePerShow10s: card.pricePerShow10s,
-      showsPerDay: card.showsPerDay,
-      durationPrices: card.durationPrices,
-      durationSeconds: body.durationSeconds,
-      bookingPeriod: body.bookingPeriod,
-      showMode: body.showMode,
-      numberOfScreens: body.numberOfScreens,
-    });
+    const feeConfig = await getFeeConfig();
+    const quote = calculatePartnerAdQuote(
+      {
+        pricePerShow10s: card.pricePerShow10s,
+        showsPerDay: card.showsPerDay,
+        durationPrices: card.durationPrices,
+        durationSeconds: body.durationSeconds,
+        bookingPeriod: body.bookingPeriod,
+        showMode: body.showMode,
+        numberOfScreens: body.numberOfScreens,
+      },
+      feeConfig
+    );
     res.json({ success: true, data: { card, quote } });
   })
 );
@@ -183,15 +188,19 @@ router.post(
     if (!theatre) throw new AppError('Theatre not found', 404, 'THEATRE_NOT_FOUND');
     if (!card) throw new AppError('Ad rate card not found', 404, 'RATE_CARD_NOT_FOUND');
 
-    const quote = calculatePartnerAdQuote({
-      pricePerShow10s: card.pricePerShow10s,
-      showsPerDay: card.showsPerDay,
-      durationPrices: card.durationPrices,
-      durationSeconds: body.durationSeconds,
-      bookingPeriod: body.bookingPeriod,
-      showMode: body.showMode,
-      numberOfScreens: body.numberOfScreens,
-    });
+    const feeConfig = await getFeeConfig();
+    const quote = calculatePartnerAdQuote(
+      {
+        pricePerShow10s: card.pricePerShow10s,
+        showsPerDay: card.showsPerDay,
+        durationPrices: card.durationPrices,
+        durationSeconds: body.durationSeconds,
+        bookingPeriod: body.bookingPeriod,
+        showMode: body.showMode,
+        numberOfScreens: body.numberOfScreens,
+      },
+      feeConfig
+    );
 
     const bookingRef = generateRef('AD');
     let razorpayOrderId: string | undefined;

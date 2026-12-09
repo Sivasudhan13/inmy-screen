@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Megaphone, Plus, Trash2, Download, Video, CheckCircle2, Clock, IndianRupee, Play, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { calculateDynamicFees } from '../utils/feePricing';
 
 interface TheatreItem {
   _id: string;
@@ -162,6 +163,10 @@ export function PartnerScreenAdsPage() {
   const perShowNum = Number(pricePerShow10s) || 0;
   const showsNum = Number(showsPerDay) || 4;
   const weeklyEst = (perShowNum * showsNum * 7).toFixed(2);
+  const weeklyFees = useMemo(
+    () => calculateDynamicFees(perShowNum * showsNum * 7),
+    [perShowNum, showsNum]
+  );
 
   return (
     <div className="space-y-6">
@@ -312,6 +317,35 @@ export function PartnerScreenAdsPage() {
               Weekly 10s Base Estimate ({showsNum * 7} shows):{' '}
               <span className="text-[#F7F3EB] font-bold">₹{weeklyEst}</span>
               <div className="text-[11px] mt-1">15s, 20s, 30s, 60s scale proportionally from 10s rate.</div>
+              {weeklyFees.basePrice > 0 && (
+                <div className="mt-2 pt-2 border-t border-white/10 space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-[#8B909A]">Customer Fee Breakdown (weekly 10s)</div>
+                  <div className="flex justify-between">
+                    <span>Transaction Fee (7%)</span>
+                    <span>₹{weeklyFees.transactionFee.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Platform Fee (1%)</span>
+                    <span>₹{weeklyFees.platformFee.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Infrastructure Fee</span>
+                    <span>₹{weeklyFees.infrastructureFee.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Application Fee + GST (1% + 18%)</span>
+                    <span>₹{weeklyFees.applicationFeeWithGst.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Total GST (18%)</span>
+                    <span>₹{weeklyFees.gstAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold border-t border-white/10 pt-1 mt-1 text-[#F7F3EB]">
+                    <span>Customer Pays</span>
+                    <span className="text-emerald-400">₹{weeklyFees.totalAmount.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
             </div>
             <button
               type="submit"

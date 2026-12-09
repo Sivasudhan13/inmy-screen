@@ -1,6 +1,48 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api, resolveMediaUrl } from '../lib/api';
 import { UtensilsCrossed, Plus, Upload, Pencil, Trash2, Image as ImageIcon } from 'lucide-react';
+import { calculateDynamicFees } from '../utils/feePricing';
+
+/** Live fee breakdown shown inside the Add/Edit Product modal. */
+function FeePreview({ price }: { price: number }) {
+  const fees = useMemo(() => calculateDynamicFees(Math.max(0, price || 0)), [price]);
+
+  if (!price || price <= 0) return null;
+
+  return (
+    <div className="bg-[#0B0C0E] border border-white/10 rounded-xl p-3.5 space-y-1.5 text-xs">
+      <div className="text-[#8B909A] font-bold uppercase tracking-wide mb-2">Customer Fee Breakdown (auto-calculated)</div>
+      <div className="flex justify-between text-[#8B909A]">
+        <span>Food Price</span>
+        <span className="text-[#F7F3EB] font-semibold">₹{fees.basePrice.toFixed(2)}</span>
+      </div>
+      <div className="flex justify-between text-[#8B909A]">
+        <span>Transaction Fee (7%)</span>
+        <span>₹{fees.transactionFee.toFixed(2)}</span>
+      </div>
+      <div className="flex justify-between text-[#8B909A]">
+        <span>Platform Fee (1%)</span>
+        <span>₹{fees.platformFee.toFixed(2)}</span>
+      </div>
+      <div className="flex justify-between text-[#8B909A]">
+        <span>Infrastructure Fee</span>
+        <span>₹{fees.infrastructureFee.toFixed(2)}</span>
+      </div>
+      <div className="flex justify-between text-[#8B909A]">
+        <span>Application Fee + GST (1% + 18%)</span>
+        <span>₹{fees.applicationFeeWithGst.toFixed(2)}</span>
+      </div>
+      <div className="flex justify-between text-[#8B909A]">
+        <span>Total GST (18%)</span>
+        <span>₹{fees.gstAmount.toFixed(2)}</span>
+      </div>
+      <div className="flex justify-between font-bold text-sm border-t border-white/10 pt-2 mt-1">
+        <span>Customer Pays</span>
+        <span className="text-emerald-400">₹{fees.totalAmount.toFixed(2)}</span>
+      </div>
+    </div>
+  );
+}
 
 interface Product {
   _id: string;
@@ -328,6 +370,8 @@ export function MenuInventoryPage() {
               <input type="checkbox" checked={form.isVeg} onChange={(e) => setForm({ ...form, isVeg: e.target.checked })} />
               Vegetarian Item
             </label>
+
+            <FeePreview price={form.price} />
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-lg bg-[#1B1E24] text-sm">Cancel</button>

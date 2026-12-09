@@ -7,6 +7,7 @@ import { Trash2, Plus, Minus, ShieldCheck, CreditCard, Banknote, ArrowLeft } fro
 import { api } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { CustomerHeader } from '../components/CustomerHeader';
+import { calculateDynamicFees } from '../utils/feePricing';
 
 interface ServerBill {
   subtotal: number;
@@ -21,24 +22,14 @@ interface ServerBill {
 function normalizeBill(bill: ServerBill): ServerBill {
   if (typeof bill.convenienceFee === 'number') return bill;
   const foodPrice = Number(Math.max(0, bill.subtotal - (bill.discountAmount || 0)).toFixed(2));
-  if (foodPrice <= 0) return { ...bill, convenienceFee: 0, gstAmount: 0 };
-  const transactionFee = Number((foodPrice * 0.07).toFixed(2));
-  const platformFee = Number((foodPrice * 0.01).toFixed(2));
-  const infrastructureFee = 6;
-  const applicationFee = Number((foodPrice * 0.01).toFixed(2));
-  const applicationFeeGst = Number((applicationFee * 0.18).toFixed(2));
-  const convenienceFee = Number((transactionFee + platformFee + infrastructureFee + applicationFee).toFixed(2));
-  const convenienceFeeGst = Number((convenienceFee * 0.18).toFixed(2));
-  const gstAmount = Number((convenienceFeeGst + applicationFeeGst).toFixed(2));
-  const totalTaxAmount = Number(((bill.taxAmount || 0) + gstAmount).toFixed(2));
-  const totalAmount = Number((foodPrice + (bill.taxAmount || 0) + convenienceFee + gstAmount).toFixed(2));
+  const fees = calculateDynamicFees(foodPrice, bill.taxAmount || 0);
   return {
     ...bill,
-    platformFee,
-    convenienceFee,
-    gstAmount,
-    taxAmount: totalTaxAmount,
-    totalAmount,
+    platformFee: fees.platformFee,
+    convenienceFee: fees.convenienceFee,
+    gstAmount: fees.gstAmount,
+    taxAmount: fees.totalTaxAmount,
+    totalAmount: fees.totalAmount,
   };
 }
 

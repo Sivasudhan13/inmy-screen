@@ -22,6 +22,7 @@ import {
   AuditLog,
   Notification,
 } from '../models';
+import { getFeeConfig, updateFeeConfig } from '../services/feeConfigService';
 import { asyncHandler, AppError } from '../utils/errors';
 import { authenticate, requireActor } from '../middleware/auth';
 import { hashPassword, generateRef } from '../utils/crypto';
@@ -852,6 +853,30 @@ router.get(
       { $sort: { totalSales: -1 } },
     ]);
     res.json({ success: true, data: agg });
+  })
+);
+
+router.get(
+  '/fee-config',
+  asyncHandler(async (_req, res) => {
+    const config = await getFeeConfig();
+    res.json({ success: true, data: config });
+  })
+);
+
+router.put(
+  '/fee-config',
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      transactionFeePercent: z.coerce.number().min(0).max(50).optional(),
+      platformFeePercent: z.coerce.number().min(0).max(50).optional(),
+      infrastructureFeeFixed: z.coerce.number().min(0).max(500).optional(),
+      applicationFeePercent: z.coerce.number().min(0).max(50).optional(),
+      gstPercent: z.coerce.number().min(0).max(50).optional(),
+    });
+    const body = schema.parse(req.body || {});
+    const config = await updateFeeConfig(body, req.auth?.sub);
+    res.json({ success: true, data: config });
   })
 );
 

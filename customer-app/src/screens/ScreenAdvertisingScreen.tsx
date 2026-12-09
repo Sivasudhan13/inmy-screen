@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
 import { COLORS } from '../config/theme';
 import { api } from '../config/api';
+import { calculateDynamicFees } from '../utils/feePricing';
 
 type DurationSeconds = 10 | 15 | 20 | 30 | 60;
 type BookingPeriod = 'day' | 'week' | 'month';
@@ -72,18 +73,16 @@ export function ScreenAdvertisingScreen() {
     const totalShows = days * showsPerDay * screens;
     const perShowRate = r2(selectedCard.pricePerShow10s * (duration / 10));
     const baseAdPrice = r2(perShowRate * totalShows);
+    const fees = calculateDynamicFees(baseAdPrice, 0);
 
-    const transactionFee = r2(baseAdPrice * 0.07);
-    const platformFee = r2(baseAdPrice * 0.01);
-    const infrastructureFee = 6;
-    const applicationFee = r2(baseAdPrice * 0.01);
-    const applicationFeeGst = r2(applicationFee * 0.18);
-    const convenienceFee = r2(transactionFee + platformFee + infrastructureFee + applicationFee);
-    const convenienceFeeGst = r2(convenienceFee * 0.18);
-    const gstAmount = r2(convenienceFeeGst + applicationFeeGst);
-    const totalPayable = r2(baseAdPrice + convenienceFee + gstAmount);
-
-    return { totalShows, perShowRate, baseAdPrice, convenienceFee, gstAmount, totalPayable };
+    return {
+      totalShows,
+      perShowRate,
+      baseAdPrice,
+      convenienceFee: fees.convenienceFee,
+      gstAmount: fees.gstAmount,
+      totalPayable: fees.totalAmount,
+    };
   }, [selectedCard, duration, period, showMode, screens]);
 
   const handleNext = () => {

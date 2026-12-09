@@ -4,6 +4,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import RazorpayCheckout from 'react-native-razorpay';
 import { COLORS } from '../config/theme';
 import { api } from '../config/api';
+import { calculateDynamicFees } from '../utils/feePricing';
 
 interface Product {
   _id: string;
@@ -157,14 +158,7 @@ export function CheckoutScreen() {
   const [placing, setPlacing] = useState(false);
 
   const subtotal = Number(cartItems.reduce((s, i) => s + i.product.price * i.quantity, 0).toFixed(2));
-  const transactionFee = subtotal > 0 ? Number((subtotal * 0.07).toFixed(2)) : 0;
-  const platformFee = subtotal > 0 ? Number((subtotal * 0.01).toFixed(2)) : 0;
-  const infrastructureFee = subtotal > 0 ? 6 : 0;
-  const applicationFee = subtotal > 0 ? Number((subtotal * 0.01).toFixed(2)) : 0;
-  const applicationFeeGst = Number((applicationFee * 0.18).toFixed(2));
-  const convenienceFee = Number((transactionFee + platformFee + infrastructureFee + applicationFee).toFixed(2));
-  const gstAmount = Number((Number((convenienceFee * 0.18).toFixed(2)) + applicationFeeGst).toFixed(2));
-  const total = Number((subtotal + convenienceFee + gstAmount).toFixed(2));
+  const { convenienceFee, gstAmount, totalAmount: total } = calculateDynamicFees(subtotal, 0);
 
   const handlePlaceOrder = async () => {
     setPlacing(true);

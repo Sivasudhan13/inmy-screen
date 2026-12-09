@@ -22,6 +22,7 @@ import { authenticate, requireActor, assertTheatreAccess } from '../middleware/a
 import { generateRef } from '../utils/crypto';
 import { env } from '../config/env';
 import { calculateOrderFees } from '../utils/pricing';
+import { getFeeConfig } from '../services/feeConfigService';
 import { emitOrderUpdate } from '../services/socketService';
 import { sendNotification, sendRoleBasedStaffNotification } from '../services/notificationService';
 import { recordOrderFinancials, ensureDigitalInvoice, streamInvoicePdf } from '../services/financeService';
@@ -171,7 +172,8 @@ customerOrderRouter.post(
     }
 
     const netFoodPrice = Number((subtotal - discountAmount).toFixed(2));
-    const fees = calculateOrderFees(netFoodPrice, taxAmount);
+    const feeConfig = await getFeeConfig();
+    const fees = calculateOrderFees(netFoodPrice, taxAmount, feeConfig);
 
     const deliveryOtp = String(Math.floor(1000 + Math.random() * 9000));
 

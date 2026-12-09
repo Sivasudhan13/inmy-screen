@@ -88,6 +88,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const [liveBanner, setLiveBanner] = useState<{ title: string; body: string; isSos?: boolean } | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [queueFilter, setQueueFilter] = useState<'all' | 'my_stage'>('all');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const role = staff.staffRole.toLowerCase();
   const isManager = role === 'manager';
@@ -222,8 +223,12 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
     return { activeQueue: queue, completedList: done };
   }, [orders, isKitchen, isDelivery, queueFilter]);
 
-  const currentOrder = activeQueue[0] || null;
-  const upcomingOrders = activeQueue.slice(1);
+  const selectedIdx = selectedOrderId ? activeQueue.findIndex((o) => o._id === selectedOrderId) : 0;
+  const activeOrderIndex = selectedIdx >= 0 ? selectedIdx : 0;
+  const currentOrder = activeQueue[activeOrderIndex] || null;
+  const otherOrders = activeQueue
+    .map((ord, idx) => ({ ord, rank: idx + 1 }))
+    .filter(({ ord }) => ord._id !== currentOrder?._id);
   const incomingUnaccepted = activeQueue.filter((o) => o.status === 'placed' || o.status === 'received');
 
   const advanceOrder = async (order: StaffOrder, nextStatus: string) => {
@@ -247,7 +252,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
     }
   };
 
-  const activeSosCount = sosAlerts.filter((a) => a.status === 'active').length;
+  const activeSosCount = sosAlerts.filter((a) => a.status !== 'resolved').length;
 
   const syncFloatingBubble = useCallback(() => {
     if (!imsOnline) {
@@ -444,17 +449,32 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
                   <Text style={styles.incomingMeta}>Name: {a.customerName} · Phone: {a.customerPhone}</Text>
                   <Text style={styles.incomingMeta}>Theatre: {a.theatreName || 'Assigned Theatre'} · Status: {a.status.toUpperCase()}</Text>
                   <Text style={styles.incomingMeta}>{a.message}</Text>
-                  {a.status === 'active' ? (
-                    <TouchableOpacity
-                      onPress={async () => {
-                        await api.patch(`/partner/sos-alerts/${a._id}`, { status: 'resolved' });
-                        fetchRoleExtras();
-                      }}
-                      style={[styles.acceptMiniBtn, { marginTop: 8, alignSelf: 'flex-start' }]}
-                    >
-                      <Text style={styles.acceptMiniText}>Mark Resolved</Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                    {a.status === 'active' ? (
+                      <TouchableOpacity
+                        onPress={async () => {
+                          await api.patch(`/partner/sos-alerts/${a._id}`, { status: 'acknowledged' });
+                          fetchRoleExtras();
+                        }}
+                        style={[styles.acceptMiniBtn, { backgroundColor: '#D97706' }]}
+                      >
+                        <Text style={styles.acceptMiniText}>Acknowledge</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {a.status !== 'resolved' ? (
+                      <TouchableOpacity
+                        onPress={async () => {
+                          await api.patch(`/partner/sos-alerts/${a._id}`, { status: 'resolved' });
+                          fetchRoleExtras();
+                        }}
+                        style={[styles.acceptMiniBtn, { backgroundColor: '#059669' }]}
+                      >
+                        <Text style={styles.acceptMiniText}>Mark Resolved</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={{ color: '#10B981', fontSize: 11, fontWeight: '800', marginTop: 4 }}>RESOLVED ✓</Text>
+                    )}
+                  </View>
                 </View>
               ))
             )}
@@ -619,7 +639,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
               <View style={styles.activeCard}>
                 <View style={styles.activeTopRow}>
                   <View style={styles.queueNumberBadge}>
-                    <Text style={styles.queueNumberText}>ORDER #1 · ACTIVE</Text>
+                    <Text style={styles.queueNumberText}>ORDER #{activeOrderIndex + 1} · ACTIVE</Text>
                   </View>
                   <View
                     style={[
@@ -726,17 +746,25 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
               </View>
             )}
 
-            {/* Next in Queue (#2, #3, ...) */}
-            {upcomingOrders.length > 0 ? (
+            {/* Other Orders in Queue (Tap any order to open & handle) */}
+            {otherOrders.length > 0 ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Next in Queue ({upcomingOrders.length})</Text>
-                {upcomingOrders.map((ord, idx) => (
-                  <View key={ord._id} style={styles.queueItemCard}>
+                <Text style={styles.sectionTitle}>Other Orders in Queue ({otherOrders.length}) · Tap to Open</Text>
+                {otherOrders.map(({ ord, rank }) => (
+                  <TouchableOpacity
+                    key={ord._id}
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      setSelectedOrderId(ord._id);
+                      setDeliveryOtpInput('');
+                    }}
+                    style={styles.queueItemCard}
+                  >
                     <View style={styles.queueItemLeft}>
                       <View style={styles.queueRank}>
-                        <Text style={styles.queueRankText}>#{idx + 2}</Text>
+                        <Text style={styles.queueRankText}>#{rank}</Text>
                       </View>
-                      <View>
+                      <View style={{ flex: 1 }}>
                         <Text style={styles.queueOrderNum}>
                           Seat {ord.seatCodeSnapshot} · #{ord.orderNumber}
                         </Text>
@@ -750,14 +778,17 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
                       {(ord.status === 'placed' || ord.status === 'received') && (
                         <TouchableOpacity
                           disabled={updatingId === ord._id}
-                          onPress={() => advanceOrder(ord, 'accepted')}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            advanceOrder(ord, 'accepted');
+                          }}
                           style={styles.acceptMiniBtn}
                         >
                           <Text style={styles.acceptMiniText}>Accept</Text>
                         </TouchableOpacity>
                       )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             ) : null}
