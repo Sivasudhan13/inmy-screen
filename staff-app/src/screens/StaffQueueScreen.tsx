@@ -86,6 +86,8 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const [imsOnline, setImsOnline] = useState(true);
   const [feedbackSummary, setFeedbackSummary] = useState<{ avgRating: number; count: number; feedbacks: any[] } | null>(null);
   const [liveBanner, setLiveBanner] = useState<{ title: string; body: string; isSos?: boolean } | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState<'all' | 'my_stage'>('all');
 
   const role = staff.staffRole.toLowerCase();
   const isManager = role === 'manager';
@@ -93,9 +95,11 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const isDelivery = role === 'delivery';
 
   const fetchRoleExtras = useCallback(async () => {
-    const reqs: Promise<any>[] = [api.get('/partner/staff/my-summary')];
+    const reqs: Promise<any>[] = [
+      api.get('/partner/staff/my-summary'),
+      api.get('/partner/sos-alerts'),
+    ];
     if (isManager) {
-      reqs.push(api.get('/partner/sos-alerts'));
       reqs.push(api.get('/partner/staff'));
       reqs.push(api.get('/partner/feedbacks'));
     }
@@ -107,11 +111,12 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       setMySummary(sData);
       if (sData?.todayAttendance?.status) setTodayStatus(sData.todayAttendance.status);
     }
-    let idx = 1;
+    const rSos = results[1];
+    if (rSos?.status === 'fulfilled') {
+      setSosAlerts(rSos.value.data?.data || []);
+    }
+    let idx = 2;
     if (isManager) {
-      const rSos = results[idx];
-      if (rSos?.status === 'fulfilled') setSosAlerts(rSos.value.data?.data || []);
-      idx += 1;
       const rTeam = results[idx];
       if (rTeam?.status === 'fulfilled') setTeamStaff(rTeam.value.data?.data || []);
       idx += 1;
@@ -129,6 +134,11 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
     try {
       const res = await api.get('/partner/orders', { params: { sort: 'asc' } });
       setOrders(res.data?.data || []);
+      setApiError(null);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const msg = err?.response?.data?.error?.message || err?.message || 'Unable to reach server';
+      setApiError(`${status ? `HTTP ${status}: ` : ''}${msg}`);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -139,13 +149,11 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
     fetchOrders();
     fetchRoleExtras();
     const poll = setInterval(() => {
-      if (!socket?.connected) {
-        fetchOrders();
-        fetchRoleExtras();
-      }
-    }, 12000);
+      fetchOrders();
+      fetchRoleExtras();
+    }, 10000);
     return () => clearInterval(poll);
-  }, [fetchOrders, fetchRoleExtras, socket]);
+  }, [fetchOrders, fetchRoleExtras]);
 
   useEffect(() => {
     AsyncStorage.getItem('ims_bubble_online').then((v) => {
@@ -174,15 +182,13 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       }
     };
     const onSos = (alert: any) => {
-      if (isManager) {
-        try { Vibration.vibrate([0, 500, 200, 500]); } catch {}
-        setLiveBanner({
-          title: `🚨 SOS Alert — Seat ${alert?.seatCode || 'Unknown'}`,
-          body: `${alert?.customerName || 'Customer'} (${alert?.customerPhone || ''})`,
-          isSos: true,
-        });
-        fetchRoleExtras();
-      }
+      try { Vibration.vibrate([0, 500, 200, 500]); } catch {}
+      setLiveBanner({
+        title: `🚨 SOS Alert — Seat ${alert?.seatCode || 'Unknown'}`,
+        body: `${alert?.customerName || 'Customer'} (${alert?.customerPhone || ''})`,
+        isSos: true,
+      });
+      fetchRoleExtras();
     };
     socket.on('order:created', onOrderEvent);
     socket.on('order:status_updated', onOrderEvent);
@@ -199,11 +205,13 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   }, [socket, fetchOrders, fetchRoleExtras, role, isManager]);
 
   const { activeQueue, completedList } = useMemo(() => {
-    const activeStatuses = isKitchen
-      ? ['placed', 'received', 'accepted', 'preparing']
-      : isDelivery
-      ? ['ready', 'out_for_delivery']
-      : ['placed', 'received', 'accepted', 'preparing', 'ready', 'out_for_delivery'];
+    const allActiveStatuses = ['placed', 'received', 'accepted', 'preparing', 'ready', 'out_for_delivery'];
+    const activeStatuses =
+      queueFilter === 'my_stage' && isKitchen
+        ? ['placed', 'received', 'accepted', 'preparing']
+        : queueFilter === 'my_stage' && isDelivery
+        ? ['ready', 'out_for_delivery']
+        : allActiveStatuses;
     const doneStatuses = ['delivered', 'completed'];
     const queue = orders
       .filter((o) => activeStatuses.includes(o.status))
@@ -212,7 +220,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       .filter((o) => doneStatuses.includes(o.status))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return { activeQueue: queue, completedList: done };
-  }, [orders, isKitchen, isDelivery]);
+  }, [orders, isKitchen, isDelivery, queueFilter]);
 
   const currentOrder = activeQueue[0] || null;
   const upcomingOrders = activeQueue.slice(1);
@@ -250,11 +258,11 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       .then((ok: boolean) => {
         setOverlayAllowed(ok);
         if (ok) {
-          NativeModules.FloatingBubble?.updateCounts?.(activeQueue.length, isManager ? activeSosCount : 0);
+          NativeModules.FloatingBubble?.updateCounts?.(activeQueue.length, activeSosCount);
         }
       })
       .catch(() => {});
-  }, [activeQueue.length, activeSosCount, isManager, imsOnline]);
+  }, [activeQueue.length, activeSosCount, imsOnline]);
 
   const toggleImsOnline = async (nextVal: boolean) => {
     setImsOnline(nextVal);
@@ -267,7 +275,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       if (!ok) {
         NativeModules.FloatingBubble?.requestOverlayPermission?.();
       } else {
-        NativeModules.FloatingBubble?.updateCounts?.(activeQueue.length, isManager ? activeSosCount : 0);
+        NativeModules.FloatingBubble?.updateCounts?.(activeQueue.length, activeSosCount);
       }
     }
   };
@@ -384,6 +392,20 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
         ) : null}
       </View>
 
+      {/* API Error Banner */}
+      {apiError ? (
+        <TouchableOpacity
+          onPress={() => {
+            fetchOrders();
+            fetchRoleExtras();
+          }}
+          style={[styles.incomingBanner, { backgroundColor: '#7F1D1D', borderColor: '#EF4444' }]}
+        >
+          <Text style={styles.incomingTitle}>Sync Error (Tap to Retry)</Text>
+          <Text style={styles.incomingMeta}>{apiError}</Text>
+        </TouchableOpacity>
+      ) : null}
+
       {/* Live Role-Based Notification / SOS Banner */}
       {liveBanner ? (
         <TouchableOpacity
@@ -405,6 +427,7 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
             onRefresh={() => {
               setRefreshing(true);
               fetchOrders();
+              fetchRoleExtras();
             }}
             tintColor="#C81E2B"
           />
@@ -532,6 +555,28 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
           </View>
         ) : tab === 'queue' ? (
           <>
+            {(isKitchen || isDelivery) ? (
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                {(['all', 'my_stage'] as const).map((mode) => (
+                  <TouchableOpacity
+                    key={mode}
+                    onPress={() => setQueueFilter(mode)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 16,
+                      backgroundColor: queueFilter === mode ? '#C81E2B' : '#14161A',
+                      borderWidth: 1,
+                      borderColor: queueFilter === mode ? '#FCA5A5' : 'rgba(255,255,255,0.12)',
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                      {mode === 'all' ? 'All Theatre Orders' : 'My Stage Only'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
             {/* Incoming Unaccepted Orders Alert */}
             {incomingUnaccepted.length > 0 && currentOrder && currentOrder.status !== 'placed' && currentOrder.status !== 'received' ? (
               <View style={styles.incomingBanner}>
@@ -764,14 +809,12 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
           </Text>
         </TouchableOpacity>
 
-        {isManager ? (
-          <TouchableOpacity onPress={() => setTab('sos')} style={{ alignItems: 'center', flex: 1 }}>
-            <Text style={{ fontSize: 16 }}>🚨</Text>
-            <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'sos' ? '#C81E2B' : activeSosCount > 0 ? '#FCA5A5' : '#9CA3AF' }}>
-              SOS ({activeSosCount})
-            </Text>
-          </TouchableOpacity>
-        ) : null}
+        <TouchableOpacity onPress={() => setTab('sos')} style={{ alignItems: 'center', flex: 1 }}>
+          <Text style={{ fontSize: 16 }}>🚨</Text>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'sos' ? '#C81E2B' : activeSosCount > 0 ? '#FCA5A5' : '#9CA3AF' }}>
+            SOS ({activeSosCount})
+          </Text>
+        </TouchableOpacity>
 
         {isManager || isKitchen ? (
           <TouchableOpacity onPress={() => setTab('stock')} style={{ alignItems: 'center', flex: 1 }}>
@@ -807,16 +850,16 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       </View>
 
       {/* In-App Rapido-Style Floating Status Pill */}
-      {(activeQueue.length > 0 || (isManager && activeSosCount > 0)) ? (
+      {(activeQueue.length > 0 || activeSosCount > 0) ? (
         <TouchableOpacity
-          onPress={() => setTab(isManager && activeSosCount > 0 ? 'sos' : 'queue')}
+          onPress={() => setTab(activeSosCount > 0 ? 'sos' : 'queue')}
           style={{
             position: 'absolute',
             right: 16,
             bottom: 70,
-            backgroundColor: isManager && activeSosCount > 0 ? '#C81E2B' : '#14161A',
+            backgroundColor: activeSosCount > 0 ? '#C81E2B' : '#14161A',
             borderWidth: 2,
-            borderColor: isManager && activeSosCount > 0 ? '#FCA5A5' : '#C81E2B',
+            borderColor: activeSosCount > 0 ? '#FCA5A5' : '#C81E2B',
             borderRadius: 28,
             paddingHorizontal: 16,
             paddingVertical: 10,

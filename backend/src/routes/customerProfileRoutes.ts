@@ -161,7 +161,7 @@ router.post(
     if (theatreId) {
       await sendRoleBasedStaffNotification({
         theatreId,
-        roles: ['manager'],
+        roles: ['manager', 'kitchen', 'delivery', 'cashier'],
         title: `🚨 SOS Alert — Seat ${seatCode || 'Unknown'}`,
         body: `${alert.customerName} (${alert.customerPhone}): ${alert.message}`,
         type: 'sos_alert',
