@@ -1,12 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, PermissionsAndroid, Platform, SafeAreaView, StatusBar, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import messaging from '@react-native-firebase/messaging';
+import messaging, { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 import { io, Socket } from 'socket.io-client';
 import { api, API_ORIGIN, STAFF_TOKEN_KEY, STAFF_USER_KEY } from './config/api';
 import { SplashScreen } from './screens/SplashScreen';
 import { LoginScreen, StaffProfile } from './screens/LoginScreen';
 import { StaffQueueScreen } from './screens/StaffQueueScreen';
+
+/**
+ * Background & killed-state message handler.
+ * Must be registered OUTSIDE the component, before any React rendering.
+ * Displays an Alert is not possible in background; the notification is shown
+ * automatically by FCM via the notification payload.
+ */
+messaging().setBackgroundMessageHandler(async (_remoteMessage: FirebaseMessagingTypes.RemoteMessage) => {
+  // No-op: FCM shows the notification automatically via the notification payload.
+  // Data-only messages can be processed here if needed in the future.
+});
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -31,6 +42,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
+  // Socket.IO — reconnects whenever token changes
   useEffect(() => {
     if (!token) {
       setSocket(null);
@@ -43,31 +55,74 @@ export default function App() {
     };
   }, [token]);
 
+  // FCM setup — runs once after login
   useEffect(() => {
     if (!token || !staff) return;
     let unsubTokenRefresh: (() => void) | undefined;
     let unsubForeground: (() => void) | undefined;
 
+    const registerFcmToken = async (fcmToken: string) => {
+      try {
+        await api.post('/partner/staff/fcm-token', { fcmToken });
+      } catch {
+        // Non-fatal: token will be re-registered on next app open
+      }
+    };
+
     const setupFcm = async () => {
       try {
+        // Android 13+ requires explicit POST_NOTIFICATIONS permission
         if (Platform.OS === 'android' && Platform.Version >= 33) {
-          await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+          const granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+          );
+          if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+            console.warn('[FCM] POST_NOTIFICATIONS permission denied');
+          }
         }
-        await messaging().requestPermission();
+
+        // iOS: request permission
+        const authStatus = await messaging().requestPermission();
+        const isAuthorized =
+          authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+          authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+
+        if (Platform.OS === 'ios' && !isAuthorized) {
+          console.warn('[FCM] iOS notification permission not granted');
+        }
+
+        // Register FCM token with backend
         const fcmToken = await messaging().getToken();
         if (fcmToken) {
-          await api.post('/partner/staff/fcm-token', { fcmToken });
+          await registerFcmToken(fcmToken);
         }
+
+        // Refresh FCM token when it rotates
         unsubTokenRefresh = messaging().onTokenRefresh(async (newToken: string) => {
-          await api.post('/partner/staff/fcm-token', { fcmToken: newToken }).catch(() => {});
+          await registerFcmToken(newToken);
         });
-        unsubForeground = messaging().onMessage(async (remoteMessage) => {
+
+        // Foreground messages — app is open and in front
+        unsubForeground = messaging().onMessage(async (remoteMessage: FirebaseMessagingTypes.RemoteMessage) => {
           const title = remoteMessage.notification?.title || 'New Alert';
           const body = remoteMessage.notification?.body || '';
           Alert.alert(title, body);
         });
-      } catch {
-        // Ignore if Google Play Services unavailable on emulator
+
+        // App opened by tapping a notification while in background (not killed)
+        messaging().onNotificationOpenedApp((_remoteMessage: FirebaseMessagingTypes.RemoteMessage) => {
+          // App is already open — no extra navigation needed for staff app
+        });
+
+        // App was killed — tapping the notification cold-starts the app
+        const initialMessage = await messaging().getInitialNotification();
+        if (initialMessage) {
+          // App was opened from a killed state via notification tap — no-op for now
+          // Future: deep-link to specific order or SOS tab
+        }
+      } catch (err) {
+        // Silently ignore on emulators without Google Play Services
+        console.warn('[FCM] Setup failed:', (err as Error).message);
       }
     };
 
@@ -86,6 +141,15 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    // Clear FCM token from backend on logout so stale tokens don't trigger pushes
+    try {
+      const fcmToken = await messaging().getToken();
+      if (fcmToken) {
+        await api.post('/partner/staff/fcm-token-remove', { fcmToken }).catch(() => {});
+      }
+    } catch {
+      // Non-fatal
+    }
     await AsyncStorage.multiRemove([STAFF_TOKEN_KEY, STAFF_USER_KEY]);
     setToken(null);
     setStaff(null);

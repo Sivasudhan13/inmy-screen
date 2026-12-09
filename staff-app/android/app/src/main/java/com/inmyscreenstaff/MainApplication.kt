@@ -1,6 +1,11 @@
 package com.inmyscreenstaff
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -36,8 +41,52 @@ class MainApplication : Application(), ReactApplication {
     super.onCreate()
     SoLoader.init(this, OpenSourceMergedSoMapping)
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
-      // If you opted-in for the New Architecture, we load the native entry point for this app.
       load()
     }
+    createNotificationChannels()
+  }
+
+  /**
+   * Android 8+ (API 26+) requires notification channels.
+   * FCM messages that specify channelId 'ims_orders' are silently dropped
+   * on Android 8+ if this channel is not registered here first.
+   */
+  private fun createNotificationChannels() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+
+    // --- Order notifications (high priority, sound + vibration) ---
+    val ordersChannel = NotificationChannel(
+      "ims_orders",
+      "Orders & Deliveries",
+      NotificationManager.IMPORTANCE_HIGH
+    ).apply {
+      description = "New food orders, status updates, and delivery alerts"
+      enableVibration(true)
+      vibrationPattern = longArrayOf(0, 300, 200, 300)
+      val audioAttr = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audioAttr)
+    }
+    manager.createNotificationChannel(ordersChannel)
+
+    // --- SOS alerts (maximum priority, loud + persistent) ---
+    val sosChannel = NotificationChannel(
+      "ims_sos",
+      "SOS Alerts",
+      NotificationManager.IMPORTANCE_HIGH
+    ).apply {
+      description = "Emergency SOS alerts from theatre customers"
+      enableVibration(true)
+      vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500)
+      val audioAttr = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), audioAttr)
+    }
+    manager.createNotificationChannel(sosChannel)
   }
 }

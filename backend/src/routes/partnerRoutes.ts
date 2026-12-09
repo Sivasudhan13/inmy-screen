@@ -537,6 +537,17 @@ router.post(
   })
 );
 
+router.post(
+  '/staff/fcm-token-remove',
+  requireActor('staff'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({ fcmToken: z.string().min(10) });
+    const { fcmToken } = schema.parse(req.body);
+    await PartnerStaff.findByIdAndUpdate(req.auth!.sub, { $pull: { fcmTokens: fcmToken } });
+    res.json({ success: true });
+  })
+);
+
 router.get(
   '/staff/my-summary',
   requireActor('staff'),
