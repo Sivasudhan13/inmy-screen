@@ -17,11 +17,11 @@ function FeePreview({ price }: { price: number }) {
         <span className="text-[#F7F3EB] font-semibold">₹{fees.basePrice.toFixed(2)}</span>
       </div>
       <div className="flex justify-between text-[#8B909A]">
-        <span>Transaction Fee (7%)</span>
+        <span>Payment Gateway Recovery (7%)</span>
         <span>₹{fees.transactionFee.toFixed(2)}</span>
       </div>
       <div className="flex justify-between text-[#8B909A]">
-        <span>Platform Fee (1%)</span>
+        <span>Platform Fee (1%, min ₹2)</span>
         <span>₹{fees.platformFee.toFixed(2)}</span>
       </div>
       <div className="flex justify-between text-[#8B909A]">
@@ -29,11 +29,7 @@ function FeePreview({ price }: { price: number }) {
         <span>₹{fees.infrastructureFee.toFixed(2)}</span>
       </div>
       <div className="flex justify-between text-[#8B909A]">
-        <span>Application Fee + GST (1% + 18%)</span>
-        <span>₹{fees.applicationFeeWithGst.toFixed(2)}</span>
-      </div>
-      <div className="flex justify-between text-[#8B909A]">
-        <span>Total GST (18%)</span>
+        <span>GST (18% on convenience fee)</span>
         <span>₹{fees.gstAmount.toFixed(2)}</span>
       </div>
       <div className="flex justify-between font-bold text-sm border-t border-white/10 pt-2 mt-1">

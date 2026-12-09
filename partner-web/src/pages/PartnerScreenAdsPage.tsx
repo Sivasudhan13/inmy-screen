@@ -321,20 +321,16 @@ export function PartnerScreenAdsPage() {
                 <div className="mt-2 pt-2 border-t border-white/10 space-y-1">
                   <div className="text-[11px] font-bold uppercase tracking-wide text-[#8B909A]">Customer Fee Breakdown (weekly 10s)</div>
                   <div className="flex justify-between">
-                    <span>Transaction Fee (7%)</span>
+                    <span>Payment Gateway Recovery (7%)</span>
                     <span>₹{weeklyFees.transactionFee.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Platform Fee (1%)</span>
+                    <span>Platform Fee (1%, min ₹2)</span>
                     <span>₹{weeklyFees.platformFee.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Infrastructure Fee</span>
                     <span>₹{weeklyFees.infrastructureFee.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Application Fee + GST (1% + 18%)</span>
-                    <span>₹{weeklyFees.applicationFeeWithGst.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Total GST (18%)</span>

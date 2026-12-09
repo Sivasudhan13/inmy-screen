@@ -11,11 +11,12 @@ export function normalizeFeeConfig(raw: Partial<FeeConfig> | null | undefined): 
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
   };
   return {
-    transactionFeePercent: num(raw?.transactionFeePercent, DEFAULT_FEE_CONFIG.transactionFeePercent),
-    platformFeePercent: num(raw?.platformFeePercent, DEFAULT_FEE_CONFIG.platformFeePercent),
+    transactionFeePercent:  num(raw?.transactionFeePercent,  DEFAULT_FEE_CONFIG.transactionFeePercent),
+    platformFeePercent:     num(raw?.platformFeePercent,     DEFAULT_FEE_CONFIG.platformFeePercent),
+    platformFeeMinimum:     num(raw?.platformFeeMinimum,     DEFAULT_FEE_CONFIG.platformFeeMinimum),
     infrastructureFeeFixed: num(raw?.infrastructureFeeFixed, DEFAULT_FEE_CONFIG.infrastructureFeeFixed),
-    applicationFeePercent: num(raw?.applicationFeePercent, DEFAULT_FEE_CONFIG.applicationFeePercent),
-    gstPercent: num(raw?.gstPercent, DEFAULT_FEE_CONFIG.gstPercent),
+    applicationFeePercent:  num(raw?.applicationFeePercent,  DEFAULT_FEE_CONFIG.applicationFeePercent),
+    gstPercent:             num(raw?.gstPercent,             DEFAULT_FEE_CONFIG.gstPercent),
   };
 }
 
@@ -45,7 +46,7 @@ export async function updateFeeConfig(
     {
       $set: {
         value: next,
-        description: 'Configurable dynamic fee structure for Food Orders and Advertisements',
+        description: 'Configurable dynamic fee structure for Food Orders (Payment Gateway 7%, Platform 1% min ₹2, Infrastructure ₹3.5, GST 18%) and Advertisements',
         ...(updatedBy ? { updatedBy } : {}),
       },
     },
