@@ -156,26 +156,26 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   useEffect(() => {
     if (!socket) return;
     const onOrderEvent = () => {
-      Vibration.vibrate(250);
+      try { Vibration.vibrate(250); } catch {}
       fetchOrders();
     };
     const onNotif = (n: { title?: string; body?: string; type?: string }) => {
       if (n?.title) {
-        Vibration.vibrate(n.type === 'sos_alert' ? [0, 500, 200, 500] : 250);
+        try { Vibration.vibrate(n.type === 'sos_alert' ? [0, 500, 200, 500] : 250); } catch {}
         setLiveBanner({ title: n.title, body: n.body || '', isSos: n.type === 'sos_alert' });
       }
       fetchRoleExtras();
     };
     const onRoleNotif = (payload: { roles?: string[]; title?: string; body?: string; type?: string }) => {
       if (payload?.roles?.includes(role) && payload.title) {
-        Vibration.vibrate(payload.type === 'sos_alert' ? [0, 500, 200, 500] : 250);
+        try { Vibration.vibrate(payload.type === 'sos_alert' ? [0, 500, 200, 500] : 250); } catch {}
         setLiveBanner({ title: payload.title, body: payload.body || '', isSos: payload.type === 'sos_alert' });
         fetchRoleExtras();
       }
     };
     const onSos = (alert: any) => {
       if (isManager) {
-        Vibration.vibrate([0, 500, 200, 500]);
+        try { Vibration.vibrate([0, 500, 200, 500]); } catch {}
         setLiveBanner({
           title: `🚨 SOS Alert — Seat ${alert?.seatCode || 'Unknown'}`,
           body: `${alert?.customerName || 'Customer'} (${alert?.customerPhone || ''})`,
