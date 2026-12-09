@@ -502,6 +502,7 @@ customerQrRouter.get(
           city: theatre.city,
           codEnabled: theatre.codEnabled,
           logoUrl: theatre.logoUrl,
+          managerPhone: theatre.managerPhone || theatre.contactNumber,
         },
         screen: {
           id: screen._id,
@@ -708,6 +709,7 @@ customerQrRouter.post(
           city: theatre.city,
           codEnabled: theatre.codEnabled,
           logoUrl: theatre.logoUrl,
+          managerPhone: theatre.managerPhone || theatre.contactNumber,
         },
         screen: {
           id: screen._id,
@@ -814,7 +816,7 @@ customerQrRouter.get(
   authenticate,
   asyncHandler(async (req, res) => {
     const session = await SeatOrderingSession.findById(req.params.id)
-      .populate('theatreId', 'name codEnabled logoUrl')
+      .populate('theatreId', 'name codEnabled logoUrl managerPhone contactNumber')
       .populate('screenId', 'name')
       .populate('seatId', 'seatCode rowLabel seatType')
       .populate('showSessionId', 'movieTitle showTimeLabel orderingCutoffTime endTime status');

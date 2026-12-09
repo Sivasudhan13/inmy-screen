@@ -68,7 +68,7 @@ export function DashboardPage() {
     { label: 'Total Partners', value: data.totalPartners, icon: Users },
     { label: 'Total Orders', value: data.totalOrders, icon: ShoppingBag },
     { label: 'Gross Sales', value: `₹${data.totalSales.toLocaleString('en-IN')}`, icon: IndianRupee },
-    { label: 'Platform Fees (₹1/order)', value: `₹${data.totalPlatformFees.toLocaleString('en-IN')}`, icon: IndianRupee, accent: 'text-emerald-400' },
+    { label: 'Platform & Convenience Fees', value: `₹${data.totalPlatformFees.toLocaleString('en-IN')}`, icon: IndianRupee, accent: 'text-emerald-400' },
     { label: 'Total Refunds', value: `₹${data.totalRefunds.toLocaleString('en-IN')}`, icon: IndianRupee, accent: 'text-rose-400' },
     { label: 'Partner Payable', value: `₹${data.partnerPayable.toLocaleString('en-IN')}`, icon: IndianRupee },
     { label: 'Pending Settlements', value: `₹${data.pendingSettlements.toLocaleString('en-IN')}`, icon: IndianRupee },

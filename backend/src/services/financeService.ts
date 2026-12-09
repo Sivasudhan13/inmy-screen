@@ -11,6 +11,7 @@ import {
 } from '../models';
 import { generateRef } from '../utils/crypto';
 import { env } from '../config/env';
+import { getOrderFeeDeduction } from '../utils/pricing';
 
 export async function recordOrderFinancials(order: IOrder): Promise<void> {
   // Idempotent guard: ensure ₹1 platform fee and order ledger are recorded ONLY ONCE
@@ -19,7 +20,7 @@ export async function recordOrderFinancials(order: IOrder): Promise<void> {
     return;
   }
 
-  const feeAmount = order.platformFee ?? env.platformFeeInr;
+  const feeAmount = getOrderFeeDeduction(order, env.platformFeeInr);
 
   await PlatformFee.create({
     orderId: order._id,
@@ -109,6 +110,11 @@ export async function ensureDigitalInvoice(order: IOrder) {
     discountAmount: order.discountAmount,
     taxAmount: order.taxAmount,
     platformFee: order.platformFee,
+    transactionFee: order.transactionFee ?? 0,
+    infrastructureFee: order.infrastructureFee ?? 0,
+    applicationFee: order.applicationFee ?? 0,
+    convenienceFee: order.convenienceFee ?? 0,
+    gstAmount: order.gstAmount ?? 0,
     totalAmount: order.totalAmount,
     issuedAt: new Date(),
   });
@@ -158,11 +164,16 @@ export async function streamInvoicePdf(order: IOrder, res: Response): Promise<vo
   doc.moveTo(40, doc.y + 4).lineTo(550, doc.y + 4).stroke('#CCCCCC');
   doc.moveDown(0.8);
 
-  doc.text(`Subtotal: ₹${order.subtotal.toFixed(2)}`, { align: 'right' });
+  doc.text(`Food Price: ₹${order.subtotal.toFixed(2)}`, { align: 'right' });
   if (order.discountAmount > 0) doc.text(`Discount: -₹${order.discountAmount.toFixed(2)}`, { align: 'right' });
-  doc.text(`Taxes: ₹${order.taxAmount.toFixed(2)}`, { align: 'right' });
-  doc.text(`Platform Fee: ₹${order.platformFee.toFixed(2)}`, { align: 'right' });
-  doc.font('Helvetica-Bold').fontSize(12).text(`Grand Total: ₹${order.totalAmount.toFixed(2)}`, { align: 'right' });
+  if ((order.convenienceFee ?? 0) > 0) {
+    doc.text(`Convenience Fee: ₹${order.convenienceFee.toFixed(2)}`, { align: 'right' });
+    doc.text(`GST: ₹${order.taxAmount.toFixed(2)}`, { align: 'right' });
+  } else {
+    doc.text(`Taxes: ₹${order.taxAmount.toFixed(2)}`, { align: 'right' });
+    doc.text(`Platform Fee: ₹${order.platformFee.toFixed(2)}`, { align: 'right' });
+  }
+  doc.font('Helvetica-Bold').fontSize(12).text(`Total Payable: ₹${order.totalAmount.toFixed(2)}`, { align: 'right' });
   doc.moveDown();
   doc.font('Helvetica').fontSize(9).fillColor('#666666').text(
     `Payment Method: ${order.paymentMethod.toUpperCase()} | Payment Status: ${order.paymentStatus.toUpperCase()}`

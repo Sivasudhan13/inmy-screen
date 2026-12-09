@@ -1,11 +1,11 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface INotification extends Document {
-  recipientType: 'customer' | 'partner' | 'admin';
+  recipientType: 'customer' | 'partner' | 'admin' | 'staff';
   recipientId: mongoose.Types.ObjectId;
   title: string;
   body: string;
-  type: 'order_update' | 'invoice' | 'qr_alert' | 'withdrawal' | 'system';
+  type: 'order_update' | 'invoice' | 'qr_alert' | 'withdrawal' | 'sos_alert' | 'system';
   data?: Record<string, unknown>;
   isRead: boolean;
   createdAt: Date;
@@ -13,11 +13,11 @@ export interface INotification extends Document {
 
 const NotificationSchema = new Schema<INotification>(
   {
-    recipientType: { type: String, enum: ['customer', 'partner', 'admin'], required: true, index: true },
+    recipientType: { type: String, enum: ['customer', 'partner', 'admin', 'staff'], required: true, index: true },
     recipientId: { type: Schema.Types.ObjectId, required: true, index: true },
     title: { type: String, required: true },
     body: { type: String, required: true },
-    type: { type: String, enum: ['order_update', 'invoice', 'qr_alert', 'withdrawal', 'system'], default: 'system' },
+    type: { type: String, enum: ['order_update', 'invoice', 'qr_alert', 'withdrawal', 'sos_alert', 'system'], default: 'system' },
     data: { type: Schema.Types.Mixed },
     isRead: { type: Boolean, default: false },
   },

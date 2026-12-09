@@ -69,6 +69,8 @@ interface ProfileData {
     seatCodeSnapshot: string;
     totalAmount: number;
     platformFee: number;
+    convenienceFee?: number;
+    gstAmount?: number;
     paymentMethod: 'online' | 'cod';
     paymentStatus: string;
     status: string;
@@ -549,7 +551,9 @@ export function TheatreProfilePage() {
                     <td className="py-2 px-3 text-right font-medium text-[#F7F3EB]">
                       ₹{o.totalAmount.toLocaleString('en-IN')}
                     </td>
-                    <td className="py-2 pl-3 text-right text-emerald-400">₹{o.platformFee ?? 1}</td>
+                    <td className="py-2 pl-3 text-right text-emerald-400">
+                      ₹{((o.convenienceFee ?? 0) > 0 ? (o.convenienceFee ?? 0) + (o.gstAmount ?? 0) : (o.platformFee ?? 1)).toFixed(2)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

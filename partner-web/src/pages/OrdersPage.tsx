@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, Star } from 'lucide-react';
 
 interface OrderItem {
   productName: string;
@@ -31,10 +31,22 @@ export function OrdersPage() {
   const { socket } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [etaMap, setEtaMap] = useState<Record<string, number>>({});
+  const [feedbackData, setFeedbackData] = useState<{
+    avgRating: number;
+    count: number;
+    feedbacks: {
+      _id: string;
+      orderNumber: string;
+      seatCodeSnapshot: string;
+      deliveryRating: number;
+      deliveryFeedback?: string;
+    }[];
+  } | null>(null);
 
   const loadOrders = async () => {
-    const res = await api.get('/partner/orders');
-    setOrders(res.data.data);
+    const [ordRes, fbRes] = await Promise.all([api.get('/partner/orders'), api.get('/partner/feedbacks')]);
+    setOrders(ordRes.data.data);
+    setFeedbackData(fbRes.data.data);
   };
 
   useEffect(() => {
@@ -71,6 +83,23 @@ export function OrdersPage() {
           <p className="text-sm text-[#8B909A]">Instant Socket.IO updates. Accept, set ETA, prepare, dispatch, and confirm seat delivery.</p>
         </div>
       </div>
+
+      {feedbackData && feedbackData.count > 0 && (
+        <div className="bg-[#14161A] border border-white/10 rounded-xl p-4 space-y-2">
+          <div className="text-sm font-bold flex items-center gap-2">
+            <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> Customer Delivery Ratings ({feedbackData.avgRating} / 5.0 · {feedbackData.count} reviews)
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {feedbackData.feedbacks.slice(0, 5).map((fb) => (
+              <div key={fb._id} className="bg-[#0B0C0E] border border-white/10 rounded-lg px-3 py-2 text-xs">
+                <span className="font-bold">{fb.orderNumber} (Seat {fb.seatCodeSnapshot})</span> ·{' '}
+                <span className="text-amber-400 font-bold">{fb.deliveryRating}★</span>
+                {fb.deliveryFeedback ? <span className="text-[#8B909A]"> — &ldquo;{fb.deliveryFeedback}&rdquo;</span> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-4">
         {orders.length === 0 ? (

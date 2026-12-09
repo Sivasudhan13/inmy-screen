@@ -14,8 +14,12 @@ import {
   TheatreSeat,
   SeatQRCode,
   SosAlert,
+  Notification,
 } from '../models';
+import { StaffAttendance } from '../models/StaffAttendance';
+import { KitchenStock } from '../models/KitchenStock';
 import { asyncHandler, AppError } from '../utils/errors';
+import { getOrderFeeDeduction } from '../utils/pricing';
 import { authenticate, requireActor, assertTheatreAccess } from '../middleware/auth';
 import { generateRef, hashPassword } from '../utils/crypto';
 import { emitSosAlert } from '../services/socketService';
@@ -100,7 +104,7 @@ router.get(
       Order.countDocuments({ ...orderMatch, status: 'ready' }),
       Order.countDocuments({ ...orderMatch, status: { $in: ['delivered', 'completed'] } }),
       Order.find({ ...orderMatch, status: { $nin: ['rejected', 'cancelled'] } }).select(
-        'totalAmount platformFee paymentMethod'
+        'totalAmount platformFee convenienceFee gstAmount paymentMethod'
       ),
       PartnerWallet.find(match),
       WithdrawalRequest.find(match).sort({ createdAt: -1 }).limit(10),
@@ -133,7 +137,7 @@ router.get(
     const periodAgg = periodOrders.reduce(
       (acc, o) => {
         const amt = Number(o.totalAmount || 0);
-        const fee = Number(o.platformFee ?? 1);
+        const fee = getOrderFeeDeduction(o);
         acc.grossSales += amt;
         acc.platformFees += fee;
         if (o.paymentMethod === 'cod') {
@@ -301,9 +305,17 @@ router.post(
 // --- PARTNER STAFF ---
 router.get(
   '/staff',
-  requireActor('partner', 'admin'),
+  requireActor('partner', 'staff', 'admin'),
   asyncHandler(async (req, res) => {
-    const filter = req.auth!.actorType === 'admin' ? {} : { partnerId: req.auth!.sub };
+    if (req.auth!.actorType === 'staff' && req.auth!.role !== 'manager') {
+      throw new AppError('Only managers can view staff list', 403, 'FORBIDDEN');
+    }
+    const filter =
+      req.auth!.actorType === 'admin'
+        ? {}
+        : req.auth!.actorType === 'staff'
+        ? { theatreId: { $in: req.auth!.theatreIds || [] } }
+        : { partnerId: req.auth!.sub };
     const staff = await PartnerStaff.find(filter)
       .select('-passwordHash')
       .populate('theatreId', 'name theatreCode')
@@ -324,6 +336,7 @@ router.post(
       phone: z.string().min(8),
       password: z.string().min(6),
       staffRole: z.enum(['manager', 'kitchen', 'delivery', 'cashier']),
+      monthlySalary: z.number().min(0).default(0),
       permittedModules: z.array(z.string()).optional(),
     });
     const body = schema.parse(req.body);
@@ -340,6 +353,7 @@ router.post(
       phone: body.phone,
       passwordHash: await hashPassword(body.password),
       staffRole: body.staffRole,
+      monthlySalary: body.monthlySalary,
       permittedModules: body.permittedModules || ['orders'],
     });
 
@@ -353,18 +367,27 @@ router.post(
 
 router.patch(
   '/staff/:id',
-  requireActor('partner', 'admin'),
+  requireActor('partner', 'staff', 'admin'),
   asyncHandler(async (req, res) => {
+    if (req.auth!.actorType === 'staff' && req.auth!.role !== 'manager') {
+      throw new AppError('Only managers can manage staff', 403, 'FORBIDDEN');
+    }
     const schema = z.object({
+      name: z.string().trim().min(2).optional(),
+      phone: z.string().trim().min(8).max(20).optional(),
       isActive: z.boolean().optional(),
       password: z.string().min(6).optional(),
       staffRole: z.enum(['manager', 'kitchen', 'delivery', 'cashier']).optional(),
+      monthlySalary: z.number().min(0).optional(),
     });
     const body = schema.parse(req.body);
     const staff = await PartnerStaff.findById(req.params.id);
     if (!staff) throw new AppError('Staff not found', 404, 'STAFF_NOT_FOUND');
     assertTheatreAccess(req.auth!, String(staff.theatreId));
 
+    if (body.name) staff.name = body.name;
+    if (body.phone) staff.phone = body.phone;
+    if (typeof body.monthlySalary === 'number') staff.monthlySalary = body.monthlySalary;
     if (typeof body.isActive === 'boolean') staff.isActive = body.isActive;
     if (body.staffRole) staff.staffRole = body.staffRole;
     if (body.password) staff.passwordHash = await hashPassword(body.password);
@@ -374,6 +397,25 @@ router.patch(
       .select('-passwordHash')
       .populate('theatreId', 'name theatreCode');
     res.json({ success: true, data: updated });
+  })
+);
+
+router.patch(
+  '/theatres/:theatreId/manager-phone',
+  requireActor('partner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      managerPhone: z.string().trim().min(10).max(20),
+    });
+    const body = schema.parse(req.body);
+    assertTheatreAccess(req.auth!, String(req.params.theatreId));
+    const theatre = await Theatre.findByIdAndUpdate(
+      req.params.theatreId,
+      { $set: { managerPhone: body.managerPhone } },
+      { new: true }
+    );
+    if (!theatre) throw new AppError('Theatre not found', 404, 'THEATRE_NOT_FOUND');
+    res.json({ success: true, data: theatre });
   })
 );
 
@@ -416,6 +458,243 @@ router.patch(
 
     emitSosAlert(alert.toObject() as unknown as { theatreId?: unknown; [key: string]: unknown });
     res.json({ success: true, data: alert });
+  })
+);
+
+// --- CRM: SALARY & ATTENDANCE ---
+router.post(
+  '/staff/:id/pay-salary',
+  requireActor('partner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({ amount: z.number().min(0).optional() });
+    const body = schema.parse(req.body || {});
+    const staff = await PartnerStaff.findById(req.params.id);
+    if (!staff) throw new AppError('Staff not found', 404, 'STAFF_NOT_FOUND');
+    assertTheatreAccess(req.auth!, String(staff.theatreId));
+
+    staff.lastSalaryPaidAt = new Date();
+    staff.lastSalaryAmount = typeof body.amount === 'number' ? body.amount : staff.monthlySalary || 0;
+    await staff.save();
+
+    const updated = await PartnerStaff.findById(staff._id)
+      .select('-passwordHash')
+      .populate('theatreId', 'name theatreCode');
+    res.json({ success: true, data: updated });
+  })
+);
+
+router.get(
+  '/staff/attendance',
+  requireActor('partner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const date = String(req.query.date || new Date().toISOString().slice(0, 10));
+    const theatreIds = (req.auth!.theatreIds || []).map((id) => new mongoose.Types.ObjectId(id));
+    const match = req.auth!.actorType === 'admin' ? { date } : { date, theatreId: { $in: theatreIds } };
+    const records = await StaffAttendance.find(match);
+    res.json({ success: true, data: records });
+  })
+);
+
+router.post(
+  '/staff/attendance',
+  requireActor('partner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      staffId: z.string(),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      status: z.enum(['present', 'absent', 'half_day', 'leave']),
+      note: z.string().max(200).optional(),
+    });
+    const body = schema.parse(req.body);
+    const staff = await PartnerStaff.findById(body.staffId);
+    if (!staff) throw new AppError('Staff not found', 404, 'STAFF_NOT_FOUND');
+    assertTheatreAccess(req.auth!, String(staff.theatreId));
+
+    const record = await StaffAttendance.findOneAndUpdate(
+      { staffId: staff._id, date: body.date },
+      {
+        $set: {
+          partnerId: staff.partnerId,
+          theatreId: staff.theatreId,
+          status: body.status,
+          note: body.note,
+        },
+      },
+      { upsert: true, new: true }
+    );
+    res.json({ success: true, data: record });
+  })
+);
+
+router.post(
+  '/staff/fcm-token',
+  requireActor('staff'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({ fcmToken: z.string().min(10) });
+    const { fcmToken } = schema.parse(req.body);
+    await PartnerStaff.findByIdAndUpdate(req.auth!.sub, { $addToSet: { fcmTokens: fcmToken } });
+    res.json({ success: true });
+  })
+);
+
+router.get(
+  '/staff/my-summary',
+  requireActor('staff'),
+  asyncHandler(async (req, res) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const [staff, attendance, todayAttendance, notifications] = await Promise.all([
+      PartnerStaff.findById(req.auth!.sub).select('-passwordHash').populate('theatreId', 'name theatreCode'),
+      StaffAttendance.find({ staffId: req.auth!.sub }).sort({ date: -1 }).limit(30),
+      StaffAttendance.findOne({ staffId: req.auth!.sub, date: today }),
+      Notification.find({ recipientType: 'staff', recipientId: req.auth!.sub }).sort({ createdAt: -1 }).limit(25),
+    ]);
+    res.json({ success: true, data: { staff, attendance, todayAttendance, notifications } });
+  })
+);
+
+router.post(
+  '/staff/my-attendance',
+  requireActor('staff'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      status: z.enum(['present', 'half_day', 'leave']),
+      note: z.string().max(200).optional(),
+    });
+    const body = schema.parse(req.body);
+    const staff = await PartnerStaff.findById(req.auth!.sub);
+    if (!staff) throw new AppError('Staff not found', 404, 'STAFF_NOT_FOUND');
+
+    const date = new Date().toISOString().slice(0, 10);
+    const record = await StaffAttendance.findOneAndUpdate(
+      { staffId: staff._id, date },
+      {
+        $set: {
+          partnerId: staff.partnerId,
+          theatreId: staff.theatreId,
+          status: body.status,
+          note: body.note || 'Self check-in via Staff App',
+        },
+      },
+      { upsert: true, new: true }
+    );
+    res.json({ success: true, data: record });
+  })
+);
+
+// --- DELIVERY FEEDBACK & RATINGS ---
+router.get(
+  '/feedbacks',
+  asyncHandler(async (req, res) => {
+    const theatreIds = (req.auth!.theatreIds || []).map((id) => new mongoose.Types.ObjectId(id));
+    const match = req.auth!.actorType === 'admin'
+      ? { deliveryRating: { $gte: 1 } }
+      : { theatreId: { $in: theatreIds }, deliveryRating: { $gte: 1 } };
+    const orders = await Order.find(match)
+      .populate('customerId', 'fullName mobileNumber')
+      .select('orderNumber seatCodeSnapshot screenNameSnapshot theatreNameSnapshot deliveryRating deliveryFeedback ratedAt customerId')
+      .sort({ ratedAt: -1 })
+      .limit(100);
+    const avgRating =
+      orders.length > 0
+        ? Number((orders.reduce((s, o) => s + (o.deliveryRating || 0), 0) / orders.length).toFixed(2))
+        : 0;
+    res.json({ success: true, data: { avgRating, count: orders.length, feedbacks: orders } });
+  })
+);
+
+// --- KITCHEN STOCK MANAGEMENT ---
+router.get(
+  '/kitchen-stocks',
+  asyncHandler(async (req, res) => {
+    const theatreIds = (req.auth!.theatreIds || []).map((id) => new mongoose.Types.ObjectId(id));
+    const match = req.auth!.actorType === 'admin' ? {} : { theatreId: { $in: theatreIds } };
+    const stocks = await KitchenStock.find(match).sort({ itemName: 1 });
+    res.json({ success: true, data: stocks });
+  })
+);
+
+router.post(
+  '/kitchen-stocks',
+  requireActor('partner', 'staff', 'admin'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      theatreId: z.string(),
+      itemName: z.string().trim().min(2).max(100),
+      unit: z.enum(['kg', 'liters', 'pcs', 'packets', 'boxes']).default('pcs'),
+      currentStock: z.number().min(0).default(0),
+      lowStockAlertLevel: z.number().min(0).default(10),
+    });
+    const body = schema.parse(req.body);
+    assertTheatreAccess(req.auth!, body.theatreId);
+
+    const stock = await KitchenStock.create({
+      ...body,
+      lastUpdatedBy: req.auth!.actorType.toUpperCase(),
+      usageLogs:
+        body.currentStock > 0
+          ? [
+              {
+                action: 'added',
+                quantity: body.currentStock,
+                balanceAfter: body.currentStock,
+                note: 'Initial stock',
+                byName: req.auth!.actorType.toUpperCase(),
+                at: new Date(),
+              },
+            ]
+          : [],
+    });
+    res.status(201).json({ success: true, data: stock });
+  })
+);
+
+router.post(
+  '/kitchen-stocks/:id/adjust',
+  requireActor('partner', 'staff', 'admin'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      action: z.enum(['added', 'taken']),
+      quantity: z.number().positive(),
+      note: z.string().max(200).optional(),
+      byName: z.string().max(80).optional(),
+    });
+    const body = schema.parse(req.body);
+    const stock = await KitchenStock.findById(req.params.id);
+    if (!stock) throw new AppError('Kitchen stock item not found', 404, 'STOCK_NOT_FOUND');
+    assertTheatreAccess(req.auth!, String(stock.theatreId));
+
+    const nextStock =
+      body.action === 'added'
+        ? Number((stock.currentStock + body.quantity).toFixed(2))
+        : Math.max(0, Number((stock.currentStock - body.quantity).toFixed(2)));
+
+    const actorLabel = body.byName || req.auth!.role || req.auth!.actorType;
+    stock.currentStock = nextStock;
+    stock.lastUpdatedBy = actorLabel;
+    stock.usageLogs.unshift({
+      action: body.action,
+      quantity: body.quantity,
+      balanceAfter: nextStock,
+      note: body.note,
+      byName: actorLabel,
+      at: new Date(),
+    });
+    if (stock.usageLogs.length > 50) stock.usageLogs = stock.usageLogs.slice(0, 50);
+    await stock.save();
+
+    res.json({ success: true, data: stock });
+  })
+);
+
+router.delete(
+  '/kitchen-stocks/:id',
+  requireActor('partner', 'admin'),
+  asyncHandler(async (req, res) => {
+    const stock = await KitchenStock.findById(req.params.id);
+    if (!stock) throw new AppError('Kitchen stock item not found', 404, 'STOCK_NOT_FOUND');
+    assertTheatreAccess(req.auth!, String(stock.theatreId));
+    await stock.deleteOne();
+    res.json({ success: true });
   })
 );
 

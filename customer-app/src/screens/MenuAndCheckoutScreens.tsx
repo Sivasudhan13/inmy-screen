@@ -156,9 +156,15 @@ export function CheckoutScreen() {
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'cod'>('online');
   const [placing, setPlacing] = useState(false);
 
-  const subtotal = cartItems.reduce((s, i) => s + i.product.price * i.quantity, 0);
-  const platformFee = 1;
-  const total = subtotal + platformFee;
+  const subtotal = Number(cartItems.reduce((s, i) => s + i.product.price * i.quantity, 0).toFixed(2));
+  const transactionFee = subtotal > 0 ? Number((subtotal * 0.07).toFixed(2)) : 0;
+  const platformFee = subtotal > 0 ? Number((subtotal * 0.01).toFixed(2)) : 0;
+  const infrastructureFee = subtotal > 0 ? 6 : 0;
+  const applicationFee = subtotal > 0 ? Number((subtotal * 0.01).toFixed(2)) : 0;
+  const applicationFeeGst = Number((applicationFee * 0.18).toFixed(2));
+  const convenienceFee = Number((transactionFee + platformFee + infrastructureFee + applicationFee).toFixed(2));
+  const gstAmount = Number((Number((convenienceFee * 0.18).toFixed(2)) + applicationFeeGst).toFixed(2));
+  const total = Number((subtotal + convenienceFee + gstAmount).toFixed(2));
 
   const handlePlaceOrder = async () => {
     setPlacing(true);
@@ -226,8 +232,16 @@ export function CheckoutScreen() {
           </View>
         ))}
         <View style={styles.billRow}>
-          <Text style={styles.billLabel}>Platform Fee</Text>
-          <Text style={styles.billVal}>₹{platformFee.toFixed(2)}</Text>
+          <Text style={styles.billLabel}>Food Price</Text>
+          <Text style={styles.billVal}>₹{subtotal.toFixed(2)}</Text>
+        </View>
+        <View style={styles.billRow}>
+          <Text style={styles.billLabel}>Convenience Fee</Text>
+          <Text style={styles.billVal}>₹{convenienceFee.toFixed(2)}</Text>
+        </View>
+        <View style={styles.billRow}>
+          <Text style={styles.billLabel}>GST</Text>
+          <Text style={styles.billVal}>₹{gstAmount.toFixed(2)}</Text>
         </View>
         <View style={[styles.billRow, { borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10, marginTop: 6 }]}>
           <Text style={[styles.billVal, { fontSize: 16 }]}>Total Payable</Text>

@@ -30,7 +30,7 @@ export function FinanceAndReportsPage() {
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Wallet className="w-6 h-6 text-[#C81E2B]" /> Financial Ledger & Reports
           </h2>
-          <p className="text-sm text-[#8B909A]">₹1 Platform Fee accounting, partner wallets, withdrawal approvals, and Excel/CSV/PDF exports.</p>
+          <p className="text-sm text-[#8B909A]">Platform & convenience fee accounting, partner wallets, withdrawal approvals, and Excel/CSV/PDF exports.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Clock, ChefHat, PackageCheck, Truck, FileText, Download, Printer, Share2 } from 'lucide-react';
+import { CheckCircle2, Clock, ChefHat, PackageCheck, Truck, FileText, Download, Printer, Share2, Star, KeyRound } from 'lucide-react';
 import { api, downloadPdfBlob } from '../lib/api';
 import { useSession } from '../context/SessionContext';
 import { CustomerHeader } from '../components/CustomerHeader';
@@ -17,11 +17,16 @@ interface OrderDetail {
   discountAmount: number;
   taxAmount: number;
   platformFee: number;
+  convenienceFee?: number;
+  gstAmount?: number;
   totalAmount: number;
   paymentMethod: string;
   paymentStatus: string;
   status: string;
   etaMinutes?: number;
+  deliveryOtp?: string;
+  deliveryRating?: number;
+  deliveryFeedback?: string;
   createdAt: string;
   statusHistory?: { status: string; timestamp: string; note?: string }[];
 }
@@ -29,6 +34,9 @@ interface OrderDetail {
 export function OrderSuccessPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [rating, setRating] = useState(5);
+  const [feedback, setFeedback] = useState('');
+  const [ratingSaved, setRatingSaved] = useState(false);
 
   useEffect(() => {
     if (orderId) {
@@ -88,6 +96,9 @@ export function OrderTrackingPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { socket } = useSession();
   const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [rating, setRating] = useState(5);
+  const [feedback, setFeedback] = useState('');
+  const [ratingSaved, setRatingSaved] = useState(false);
 
   const fetchOrder = () => {
     if (orderId) api.get(`/orders/${orderId}`).then((res) => setOrder(res.data.data.order));
@@ -95,7 +106,9 @@ export function OrderTrackingPage() {
 
   useEffect(() => {
     fetchOrder();
-    const interval = setInterval(fetchOrder, 10000); // Polling fallback
+    const interval = setInterval(() => {
+      if (!socket?.connected) fetchOrder();
+    }, 20000); // Polling fallback only when socket disconnected
     if (socket && orderId) {
       socket.emit('join:order', orderId);
       socket.on('order:status_updated', (updated: OrderDetail) => {
@@ -136,6 +149,23 @@ export function OrderTrackingPage() {
           </Link>
         </div>
 
+        {/* 4-Digit Delivery OTP */}
+        {order.deliveryOtp && order.status !== 'delivered' && order.status !== 'completed' && (
+          <div className="bg-[#E53935]/15 border border-[#E53935] rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold uppercase text-[#E53935] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5" /> 4-Digit Delivery OTP
+              </div>
+              <div className="text-[11px] text-[#777777] mt-0.5">
+                Share this OTP with our staff at your seat to confirm delivery.
+              </div>
+            </div>
+            <div className="text-2xl font-black tracking-[0.25em] bg-[#0B0B0B] border border-white/15 px-4 py-2 rounded-xl text-[#FFF8EE]">
+              {order.deliveryOtp}
+            </div>
+          </div>
+        )}
+
         <div className="bg-[#151515] border border-white/10 rounded-2xl p-6 space-y-5">
           {TIMELINE_STEPS.map((step, idx) => {
             const Icon = step.icon;
@@ -159,6 +189,58 @@ export function OrderTrackingPage() {
             );
           })}
         </div>
+
+        {/* Delivery Feedback (Star Rating) */}
+        {(order.status === 'delivered' || order.status === 'completed') && (
+          <div className="bg-[#151515] border border-white/10 rounded-2xl p-5 space-y-3">
+            <div className="font-bold text-sm">Rate Your Seat Delivery</div>
+            {order.deliveryRating || ratingSaved ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1 text-amber-400">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      className={`w-5 h-5 ${s <= (order.deliveryRating || rating) ? 'fill-amber-400 text-amber-400' : 'text-white/20'}`}
+                    />
+                  ))}
+                </div>
+                <div className="text-xs text-emerald-400">Thank you for your feedback!</div>
+                {(order.deliveryFeedback || feedback) && (
+                  <div className="text-xs text-[#777777]">&ldquo;{order.deliveryFeedback || feedback}&rdquo;</div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button key={s} type="button" onClick={() => setRating(s)} className="p-1">
+                      <Star
+                        className={`w-6 h-6 transition ${s <= rating ? 'fill-amber-400 text-amber-400' : 'text-white/20'}`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <input
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  placeholder="Share delivery feedback (optional)"
+                  className="w-full bg-[#0B0B0B] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.post(`/orders/${order._id}/feedback`, { rating, feedback: feedback.trim() || undefined });
+                    setRatingSaved(true);
+                    fetchOrder();
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-[#E53935] text-white text-xs font-bold"
+                >
+                  Submit Rating
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -267,14 +349,20 @@ export function DigitalInvoicePage() {
           </div>
 
           <div className="space-y-1 text-xs">
-            <div className="flex justify-between"><span>Subtotal</span><span>₹{order.subtotal.toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>Food Price</span><span>₹{order.subtotal.toFixed(2)}</span></div>
             {order.discountAmount > 0 && (
               <div className="flex justify-between text-[#16834A]"><span>Discount</span><span>-₹{order.discountAmount.toFixed(2)}</span></div>
             )}
-            <div className="flex justify-between"><span>Taxes</span><span>₹{order.taxAmount.toFixed(2)}</span></div>
-            <div className="flex justify-between"><span>Platform Fee</span><span>₹{order.platformFee.toFixed(2)}</span></div>
+            <div className="flex justify-between">
+              <span>Convenience Fee</span>
+              <span>₹{(order.convenienceFee ?? order.platformFee).toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>GST</span>
+              <span>₹{order.taxAmount.toFixed(2)}</span>
+            </div>
             <div className="flex justify-between text-base font-black pt-2 border-t border-black/10">
-              <span>Grand Total</span>
+              <span>Total Payable</span>
               <span>₹{order.totalAmount.toFixed(2)}</span>
             </div>
           </div>

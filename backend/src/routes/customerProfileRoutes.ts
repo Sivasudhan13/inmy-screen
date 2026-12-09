@@ -6,6 +6,7 @@ import { asyncHandler, AppError } from '../utils/errors';
 import { authenticate, requireActor } from '../middleware/auth';
 import { generateRef } from '../utils/crypto';
 import { emitSosAlert } from '../services/socketService';
+import { sendRoleBasedStaffNotification } from '../services/notificationService';
 
 const router = Router();
 router.use(authenticate, requireActor('customer'));
@@ -156,6 +157,23 @@ router.post(
     });
 
     emitSosAlert(alert.toObject() as unknown as { theatreId?: unknown; [key: string]: unknown });
+
+    if (theatreId) {
+      await sendRoleBasedStaffNotification({
+        theatreId,
+        roles: ['manager'],
+        title: `🚨 SOS Alert — Seat ${seatCode || 'Unknown'}`,
+        body: `${alert.customerName} (${alert.customerPhone}): ${alert.message}`,
+        type: 'sos_alert',
+        data: {
+          alertId: String(alert._id),
+          alertRef: alert.alertRef,
+          seatCode: seatCode || '',
+          screenName: screenName || '',
+          customerPhone: alert.customerPhone,
+        },
+      });
+    }
 
     await AuditLog.create({
       actorType: 'customer',

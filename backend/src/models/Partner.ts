@@ -119,6 +119,10 @@ export interface IPartnerStaff extends Document {
   passwordHash: string;
   staffRole: 'manager' | 'kitchen' | 'delivery' | 'cashier';
   permittedModules: string[];
+  monthlySalary: number;
+  lastSalaryPaidAt?: Date;
+  lastSalaryAmount?: number;
+  fcmTokens: string[];
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -141,6 +145,10 @@ const PartnerStaffSchema = new Schema<IPartnerStaff>(
     passwordHash: { type: String, required: true },
     staffRole: { type: String, enum: ['manager', 'kitchen', 'delivery', 'cashier'], default: 'delivery' },
     permittedModules: { type: [String], default: ['orders'] },
+    monthlySalary: { type: Number, default: 0, min: 0 },
+    lastSalaryPaidAt: { type: Date },
+    lastSalaryAmount: { type: Number, min: 0 },
+    fcmTokens: { type: [String], default: [] },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true, collection: 'partnerStaff' }

@@ -78,6 +78,11 @@ export interface IInvoice extends Document {
   discountAmount: number;
   taxAmount: number;
   platformFee: number;
+  transactionFee?: number;
+  infrastructureFee?: number;
+  applicationFee?: number;
+  convenienceFee?: number;
+  gstAmount?: number;
   totalAmount: number;
   issuedAt: Date;
   pdfUrl?: string;
@@ -93,6 +98,11 @@ const InvoiceSchema = new Schema<IInvoice>(
     discountAmount: { type: Number, default: 0 },
     taxAmount: { type: Number, default: 0 },
     platformFee: { type: Number, default: 1 },
+    transactionFee: { type: Number, default: 0 },
+    infrastructureFee: { type: Number, default: 0 },
+    applicationFee: { type: Number, default: 0 },
+    convenienceFee: { type: Number, default: 0 },
+    gstAmount: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     issuedAt: { type: Date, default: Date.now },
     pdfUrl: { type: String },

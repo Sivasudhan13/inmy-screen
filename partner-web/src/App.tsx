@@ -16,6 +16,9 @@ import { MenuInventoryPage } from './pages/MenuInventoryPage';
 import { AnalyticsPage, FinancePage } from './pages/AnalyticsAndFinancePage';
 import { PartnerSosPage } from './pages/PartnerSosPage';
 import { PartnerStaffPage } from './pages/PartnerStaffPage';
+import { PartnerScreenAdsPage } from './pages/PartnerScreenAdsPage';
+import { PartnerCrmPage } from './pages/PartnerCrmPage';
+import { PartnerKitchenPage } from './pages/PartnerKitchenPage';
 
 function ForcePasswordChange() {
   const { clearMustChangePassword } = useAuth();
@@ -61,6 +64,7 @@ function AppRoutes() {
         <Route path="/kitchen" element={<KitchenDisplayPage />} />
         <Route path="/sos-alerts" element={<PartnerSosPage />} />
         <Route path="/staff" element={<PartnerStaffPage />} />
+        <Route path="/crm" element={<PartnerCrmPage />} />
         <Route path="/theatres" element={<PartnerTheatresPage />} />
         <Route path="/seat-builder" element={<PartnerSeatBuilderPage />} />
         <Route path="/qr" element={<PartnerQrPage />} />
@@ -68,6 +72,8 @@ function AppRoutes() {
         <Route path="/qr-analytics" element={<PartnerQrAnalyticsPage />} />
         <Route path="/qr-revoked" element={<PartnerQrRevokedAuditPage />} />
         <Route path="/menu" element={<MenuInventoryPage />} />
+        <Route path="/kitchen-management" element={<PartnerKitchenPage />} />
+        <Route path="/screen-ads" element={<PartnerScreenAdsPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/finance" element={<FinancePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

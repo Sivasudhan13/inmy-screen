@@ -8,7 +8,7 @@ import { authenticate, requireActor, assertTheatreAccess } from '../middleware/a
 import { env } from '../config/env';
 import { recordOrderFinancials, recordRefundFinancials, ensureDigitalInvoice } from '../services/financeService';
 import { emitOrderUpdate } from '../services/socketService';
-import { sendNotification } from '../services/notificationService';
+import { sendNotification, sendRoleBasedStaffNotification } from '../services/notificationService';
 
 const router = Router();
 
@@ -149,6 +149,14 @@ router.post(
       body: `Invoice ${invoice.invoiceNumber} generated. Your food is being prepared for Seat ${order.seatCodeSnapshot}.`,
       type: 'invoice',
       data: { orderId: order._id, invoiceNumber: invoice.invoiceNumber },
+    });
+    await sendRoleBasedStaffNotification({
+      theatreId: order.theatreId,
+      roles: ['manager', 'kitchen', 'cashier'],
+      title: `🍿 New Paid Order ${order.orderNumber}`,
+      body: `Seat ${order.seatCodeSnapshot} (${order.screenNameSnapshot}) • ₹${order.totalAmount.toFixed(2)}`,
+      type: 'order_update',
+      data: { orderId: String(order._id), orderNumber: order.orderNumber, seatCode: order.seatCodeSnapshot },
     });
 
     res.json({ success: true, data: { order, invoice } });

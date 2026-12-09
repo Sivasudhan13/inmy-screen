@@ -273,7 +273,8 @@ export function NotificationsPage() {
 }
 
 export function SupportPage() {
-  const { token } = useSession();
+  const { token, verifiedSeat } = useSession();
+  const supportPhone = verifiedSeat?.theatre?.managerPhone || '+91 8144337544';
   const [category, setCategory] = useState('order_delay');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -292,9 +293,11 @@ export function SupportPage() {
       <div className="max-w-2xl mx-auto px-4 pt-6 space-y-5">
         <h1 className="text-xl font-bold flex items-center gap-2"><HelpCircle className="w-5 h-5 text-[#E53935]" /> Customer Support</h1>
         <div className="bg-[#151515] border border-white/10 rounded-2xl p-5 space-y-3 text-sm">
-          <div className="font-bold">Direct Customer Support</div>
-          <a href="tel:+918144337544" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E53935] text-white font-bold text-sm">
-            <Phone className="w-4 h-4" /> Call Support: +91 8144337544
+          <div className="font-bold">
+            {verifiedSeat?.theatre?.name ? `${verifiedSeat.theatre.name} — Theatre Manager Support` : 'Direct Customer Support'}
+          </div>
+          <a href={`tel:${supportPhone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E53935] text-white font-bold text-sm">
+            <Phone className="w-4 h-4" /> Call Manager: {supportPhone}
           </a>
           <div className="font-bold pt-2">Frequently Asked Questions</div>
           <p className="text-xs text-[#777777]">• <strong>Wrong seat shown?</strong> Rescan the physical QR code on your armrest. Seat identity is locked by the backend for accurate delivery.</p>

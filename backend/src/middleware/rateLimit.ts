@@ -1,8 +1,8 @@
 import rateLimit from 'express-rate-limit';
 
 export const generalApiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 1000,
+  windowMs: 60 * 1000, // 1 minute
+  max: 1500, // Supports 500+ concurrent interval users
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -13,7 +13,7 @@ export const generalApiLimiter = rateLimit({
 
 export const qrValidationLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 30, // Prevent QR token enumeration
+  max: 600, // Supports 500+ QR scans/min during theatre interval rush
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -26,8 +26,12 @@ export const qrValidationLimiter = rateLimit({
 });
 
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 60,
+  windowMs: 60 * 1000, // 1 minute
+  max: 600, // Supports 500+ logins/min across shared theatre Wi-Fi/NAT
+  keyGenerator: (req) => {
+    const id = String(req.body?.mobileNumber || req.body?.email || '').trim().toLowerCase();
+    return id ? `${req.ip}:${id}` : String(req.ip);
+  },
   standardHeaders: true,
   legacyHeaders: false,
 });

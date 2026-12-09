@@ -8,7 +8,7 @@ import { env } from './config/env';
 import { generalApiLimiter } from './middleware/rateLimit';
 import { errorHandler } from './utils/errors';
 import { swaggerSpec } from './config/swagger';
-import { fetchProductImageFromS3 } from './services/storageService';
+import { fetchProductImageFromS3, fetchAdVideoFromS3 } from './services/storageService';
 
 import authRoutes from './routes/authRoutes';
 import adminTheatreRoutes from './routes/adminTheatreRoutes';
@@ -20,6 +20,7 @@ import partnerRoutes from './routes/partnerRoutes';
 import partnerTheatreQrRoutes from './routes/partnerTheatreQrRoutes';
 import adminManagementRoutes from './routes/adminManagementRoutes';
 import reportRoutes from './routes/reportRoutes';
+import adRoutes from './routes/adRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import customerProfileRoutes from './routes/customerProfileRoutes';
 
@@ -42,6 +43,16 @@ export function createApp() {
   app.get('/uploads/products/:filename', async (req, res, next) => {
     const filename = path.basename(String(req.params.filename));
     const s3File = await fetchProductImageFromS3(filename);
+    if (s3File) {
+      res.setHeader('Content-Type', s3File.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=31536000');
+      return res.send(s3File.buffer);
+    }
+    return next();
+  });
+  app.get('/uploads/ad-videos/:filename', async (req, res, next) => {
+    const filename = path.basename(String(req.params.filename));
+    const s3File = await fetchAdVideoFromS3(filename);
     if (s3File) {
       res.setHeader('Content-Type', s3File.contentType);
       res.setHeader('Cache-Control', 'public, max-age=31536000');
@@ -78,6 +89,7 @@ export function createApp() {
   app.use('/api/v1/partner', partnerRoutes);
   app.use('/api/v1/payments', paymentRoutes);
   app.use('/api/v1/reports', reportRoutes);
+  app.use('/api/v1/ads', adRoutes);
   app.use('/api/v1/notifications', notificationRoutes);
   app.use('/api/v1/customer', customerProfileRoutes);
 

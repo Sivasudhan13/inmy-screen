@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, StatusBar, StyleSheet } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, SafeAreaView, StatusBar, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import messaging from '@react-native-firebase/messaging';
 import { io, Socket } from 'socket.io-client';
-import { API_ORIGIN, STAFF_TOKEN_KEY, STAFF_USER_KEY } from './config/api';
+import { api, API_ORIGIN, STAFF_TOKEN_KEY, STAFF_USER_KEY } from './config/api';
 import { SplashScreen } from './screens/SplashScreen';
 import { LoginScreen, StaffProfile } from './screens/LoginScreen';
 import { StaffQueueScreen } from './screens/StaffQueueScreen';
@@ -41,6 +42,41 @@ export default function App() {
       s.disconnect();
     };
   }, [token]);
+
+  useEffect(() => {
+    if (!token || !staff) return;
+    let unsubTokenRefresh: (() => void) | undefined;
+    let unsubForeground: (() => void) | undefined;
+
+    const setupFcm = async () => {
+      try {
+        if (Platform.OS === 'android' && Platform.Version >= 33) {
+          await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        }
+        await messaging().requestPermission();
+        const fcmToken = await messaging().getToken();
+        if (fcmToken) {
+          await api.post('/partner/staff/fcm-token', { fcmToken });
+        }
+        unsubTokenRefresh = messaging().onTokenRefresh(async (newToken: string) => {
+          await api.post('/partner/staff/fcm-token', { fcmToken: newToken }).catch(() => {});
+        });
+        unsubForeground = messaging().onMessage(async (remoteMessage) => {
+          const title = remoteMessage.notification?.title || 'New Alert';
+          const body = remoteMessage.notification?.body || '';
+          Alert.alert(title, body);
+        });
+      } catch {
+        // Ignore if Google Play Services unavailable on emulator
+      }
+    };
+
+    setupFcm();
+    return () => {
+      unsubTokenRefresh?.();
+      unsubForeground?.();
+    };
+  }, [token, staff]);
 
   const handleLoginSuccess = async (newToken: string, newStaff: StaffProfile) => {
     await AsyncStorage.setItem(STAFF_TOKEN_KEY, newToken);

@@ -12,6 +12,7 @@ import {
   NotificationsScreen,
   ProfileScreen,
 } from './screens/OrderScreens';
+import { ScreenAdvertisingScreen } from './screens/ScreenAdvertisingScreen';
 import { COLORS } from './config/theme';
 
 const Stack = createNativeStackNavigator();
@@ -43,6 +44,7 @@ function RootNavigator() {
           <Stack.Screen name="OrderHistory" component={OrderHistoryScreen} options={{ title: 'Order History' }} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+          <Stack.Screen name="ScreenAdvertising" component={ScreenAdvertisingScreen} options={{ title: 'Screen Advertising' }} />
         </>
       )}
     </Stack.Navigator>

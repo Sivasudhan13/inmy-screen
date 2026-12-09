@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, X, Clock, Plus, Minus, ShoppingBag, Utensils } from 'lucide-react';
+import { Search, X, Clock, Plus, Minus, ShoppingBag, Utensils, Megaphone, ArrowRight, KeyRound } from 'lucide-react';
 import { api, resolveMediaUrl } from '../lib/api';
 import { useSession, MenuProduct, ProductVariant, ProductAddon } from '../context/SessionContext';
 import { CustomerHeader } from '../components/CustomerHeader';
@@ -13,7 +13,48 @@ interface Category {
 
 export function MenuPage() {
   const navigate = useNavigate();
-  const { verifiedSeat, cart, addToCart } = useSession();
+  const { verifiedSeat, token, socket, cart, addToCart } = useSession();
+  const [activeOtpOrders, setActiveOtpOrders] = useState<
+    { _id: string; orderNumber: string; seatCodeSnapshot: string; status: string; deliveryOtp?: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (!token) {
+      setActiveOtpOrders([]);
+      return;
+    }
+    const fetchActive = () => {
+      api
+        .get('/orders/my')
+        .then((res) => {
+          const list = (res.data.data || []) as {
+            _id: string;
+            orderNumber: string;
+            seatCodeSnapshot: string;
+            status: string;
+            deliveryOtp?: string;
+          }[];
+          const active = list.filter(
+            (o) =>
+              o.deliveryOtp &&
+              !['delivered', 'completed', 'cancelled', 'rejected', 'refunded'].includes(o.status)
+          );
+          setActiveOtpOrders(active);
+        })
+        .catch(() => {});
+    };
+    fetchActive();
+    const timer = setInterval(() => {
+      if (!socket?.connected) fetchActive();
+    }, 20000);
+    socket?.on('order:status_updated', fetchActive);
+    socket?.on('order:created', fetchActive);
+    return () => {
+      clearInterval(timer);
+      socket?.off('order:status_updated', fetchActive);
+      socket?.off('order:created', fetchActive);
+    };
+  }, [token, socket]);
 
   const [selectedCat, setSelectedCat] = useState('');
   const [search, setSearch] = useState('');
@@ -93,6 +134,58 @@ export function MenuPage() {
       <CustomerHeader />
 
       <div className="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+        {/* Top Screen Advertising Banner */}
+        <Link
+          to="/advertise"
+          className="block bg-gradient-to-r from-[#E53935]/20 via-[#151515] to-[#151515] border border-[#E53935]/40 rounded-2xl p-4 hover:border-[#E53935] transition"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[#E53935] text-white flex items-center justify-center shrink-0">
+                <Megaphone className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#E53935]">
+                  Tamil Nadu Theatre Screen Ads
+                </div>
+                <div className="text-sm font-extrabold truncate">
+                  Advertise Your Business on Theatre Screens • From ₹2,500/week
+                </div>
+                <div className="text-[11px] text-[#777777] truncate">
+                  10s–60s video ads • ~₹89/show avg • Instant quote &amp; slot booking
+                </div>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#E53935] shrink-0" />
+          </div>
+        </Link>
+
+        {/* Active Order 4-Digit Delivery OTP (hidden once delivered or when no active order) */}
+        {activeOtpOrders.map((ord) => (
+          <Link
+            key={ord._id}
+            to={`/orders/${ord._id}/track`}
+            className="block bg-[#E53935]/15 border border-[#E53935] rounded-2xl p-4 hover:bg-[#E53935]/20 transition"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#E53935] flex items-center gap-1">
+                  <KeyRound className="w-3.5 h-3.5" /> Active Order Delivery OTP • {ord.orderNumber}
+                </div>
+                <div className="text-xs text-[#FFF8EE] font-semibold mt-0.5">
+                  Seat {ord.seatCodeSnapshot} • Status: {ord.status.replace(/_/g, ' ').toUpperCase()}
+                </div>
+                <div className="text-[11px] text-[#777777] mt-0.5">
+                  Share this 4-digit OTP with our staff at your seat
+                </div>
+              </div>
+              <div className="text-xl font-black tracking-[0.22em] bg-[#0B0B0B] border border-white/15 px-3.5 py-2 rounded-xl text-[#FFF8EE] shrink-0">
+                {ord.deliveryOtp}
+              </div>
+            </div>
+          </Link>
+        ))}
+
         {/* Search */}
         <div className="relative">
           <Search className="w-4 h-4 text-[#777777] absolute left-3.5 top-3.5" />

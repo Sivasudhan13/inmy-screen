@@ -10,6 +10,7 @@ export interface VerifiedSeatInfo {
     city: string;
     codEnabled: boolean;
     logoUrl?: string;
+    managerPhone?: string;
   };
   screen: { id: string; name: string };
   seat: { id: string; seatCode: string; rowLabel: string; seatType: string };

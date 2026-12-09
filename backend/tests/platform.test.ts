@@ -258,8 +258,13 @@ describe('IN MY SCREEN — Core QR, Security, Order & Finance Flows', () => {
     expect(orderRes.status).toBe(201);
     const order = orderRes.body.data.order;
     expect(order.subtotal).toBe(400);
-    expect(order.platformFee).toBe(1);
-    expect(order.totalAmount).toBe(401);
+    expect(order.transactionFee).toBe(28);
+    expect(order.platformFee).toBe(4);
+    expect(order.infrastructureFee).toBe(6);
+    expect(order.applicationFee).toBe(4);
+    expect(order.convenienceFee).toBe(42);
+    expect(order.gstAmount).toBe(8.28);
+    expect(order.totalAmount).toBe(450.28);
     expect(order.seatCodeSnapshot).toBe('A1');
 
     // Duplicate checkout with same idempotencyKey returns existing order
@@ -302,7 +307,7 @@ describe('IN MY SCREEN — Core QR, Security, Order & Finance Flows', () => {
 
     const fees = await PlatformFee.find({ orderId: order._id });
     expect(fees.length).toBe(1);
-    expect(fees[0].amount).toBe(1);
+    expect(fees[0].amount).toBe(50.28);
 
     // Cross-theatre access check: Partner 2 cannot view or update Partner 1's order
     const crossRes = await request(app)
@@ -364,8 +369,10 @@ describe('IN MY SCREEN — Core QR, Security, Order & Finance Flows', () => {
       .post('/api/v1/menu/validate-cart')
       .send({ theatreId, items: [{ productId, quantity: 1 }] });
     expect(cartVal.status).toBe(200);
-    expect(cartVal.body.data.platformFee).toBe(1);
-    expect(cartVal.body.data.totalAmount).toBe(201);
+    expect(cartVal.body.data.platformFee).toBe(2);
+    expect(cartVal.body.data.convenienceFee).toBe(24);
+    expect(cartVal.body.data.gstAmount).toBe(4.68);
+    expect(cartVal.body.data.totalAmount).toBe(228.68);
 
     // 4. Mobile OTP Auth at Checkout
     const otpSend = await request(app)

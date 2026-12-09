@@ -58,8 +58,10 @@ export function OrderTrackingScreen() {
 
       <View style={styles.card}>
         <Text style={styles.subTitle}>Digital Bill Summary</Text>
-        <Text style={styles.muted}>Subtotal: ₹{order.subtotal} | Platform Fee: ₹{order.platformFee}</Text>
-        <Text style={[styles.title, { fontSize: 18, marginTop: 6 }]}>Total: ₹{order.totalAmount}</Text>
+        <Text style={styles.muted}>
+          Food Price: ₹{Number(order.subtotal || 0).toFixed(2)} | Convenience Fee: ₹{Number(order.convenienceFee ?? order.platformFee ?? 0).toFixed(2)} | GST: ₹{Number(order.taxAmount || 0).toFixed(2)}
+        </Text>
+        <Text style={[styles.title, { fontSize: 18, marginTop: 6 }]}>Total Payable: ₹{Number(order.totalAmount || 0).toFixed(2)}</Text>
       </View>
     </View>
   );

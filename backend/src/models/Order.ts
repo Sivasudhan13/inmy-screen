@@ -66,6 +66,13 @@ export interface IOrder extends Document {
   discountAmount: number;
   taxAmount: number;
   platformFee: number;
+  transactionFee: number;
+  infrastructureFee: number;
+  applicationFee: number;
+  applicationFeeGst: number;
+  convenienceFee: number;
+  convenienceFeeGst: number;
+  gstAmount: number;
   totalAmount: number;
   paymentMethod: 'online' | 'cod';
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refund_pending' | 'refunded';
@@ -77,6 +84,10 @@ export interface IOrder extends Document {
   assignedDeliveryStaffId?: mongoose.Types.ObjectId;
   rejectionReason?: string;
   cancellationReason?: string;
+  deliveryOtp?: string;
+  deliveryRating?: number;
+  deliveryFeedback?: string;
+  ratedAt?: Date;
   idempotencyKey?: string;
   statusHistory: { status: OrderStatus; timestamp: Date; note?: string; updatedBy?: mongoose.Types.ObjectId }[];
   createdAt: Date;
@@ -102,6 +113,13 @@ const OrderSchema = new Schema<IOrder>(
     discountAmount: { type: Number, default: 0, min: 0 },
     taxAmount: { type: Number, default: 0, min: 0 },
     platformFee: { type: Number, default: 1, min: 0 },
+    transactionFee: { type: Number, default: 0, min: 0 },
+    infrastructureFee: { type: Number, default: 0, min: 0 },
+    applicationFee: { type: Number, default: 0, min: 0 },
+    applicationFeeGst: { type: Number, default: 0, min: 0 },
+    convenienceFee: { type: Number, default: 0, min: 0 },
+    convenienceFeeGst: { type: Number, default: 0, min: 0 },
+    gstAmount: { type: Number, default: 0, min: 0 },
     totalAmount: { type: Number, required: true, min: 0 },
     paymentMethod: { type: String, enum: ['online', 'cod'], required: true, index: true },
     paymentStatus: {
@@ -136,6 +154,10 @@ const OrderSchema = new Schema<IOrder>(
     assignedDeliveryStaffId: { type: Schema.Types.ObjectId, ref: 'PartnerStaff' },
     rejectionReason: { type: String },
     cancellationReason: { type: String },
+    deliveryOtp: { type: String },
+    deliveryRating: { type: Number, min: 1, max: 5 },
+    deliveryFeedback: { type: String, trim: true },
+    ratedAt: { type: Date },
     idempotencyKey: { type: String, sparse: true, unique: true },
     statusHistory: [
       {

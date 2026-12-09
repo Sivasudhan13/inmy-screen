@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  AppState,
+  NativeModules,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -68,7 +72,54 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'queue' | 'completed'>('queue');
+  const [tab, setTab] = useState<'queue' | 'completed' | 'sos' | 'stock' | 'team' | 'my_info'>('queue');
+  const [sosAlerts, setSosAlerts] = useState<any[]>([]);
+  const [kitchenStocks, setKitchenStocks] = useState<any[]>([]);
+  const [teamStaff, setTeamStaff] = useState<any[]>([]);
+  const [mySummary, setMySummary] = useState<{ staff?: any; attendance?: any[]; todayAttendance?: any; notifications?: any[] } | null>(null);
+  const [todayStatus, setTodayStatus] = useState<string>('');
+  const [deliveryOtpInput, setDeliveryOtpInput] = useState('');
+  const [overlayAllowed, setOverlayAllowed] = useState(true);
+  const [feedbackSummary, setFeedbackSummary] = useState<{ avgRating: number; count: number; feedbacks: any[] } | null>(null);
+  const [liveBanner, setLiveBanner] = useState<{ title: string; body: string; isSos?: boolean } | null>(null);
+
+  const role = staff.staffRole.toLowerCase();
+  const isManager = role === 'manager';
+  const isKitchen = role === 'kitchen';
+  const isDelivery = role === 'delivery';
+
+  const fetchRoleExtras = useCallback(async () => {
+    const reqs: Promise<any>[] = [api.get('/partner/staff/my-summary')];
+    if (isManager) {
+      reqs.push(api.get('/partner/sos-alerts'));
+      reqs.push(api.get('/partner/staff'));
+      reqs.push(api.get('/partner/feedbacks'));
+    }
+    if (isManager || isKitchen) reqs.push(api.get('/partner/kitchen-stocks'));
+    const results = await Promise.allSettled(reqs);
+    const r0 = results[0];
+    if (r0?.status === 'fulfilled') {
+      const sData = r0.value.data?.data || null;
+      setMySummary(sData);
+      if (sData?.todayAttendance?.status) setTodayStatus(sData.todayAttendance.status);
+    }
+    let idx = 1;
+    if (isManager) {
+      const rSos = results[idx];
+      if (rSos?.status === 'fulfilled') setSosAlerts(rSos.value.data?.data || []);
+      idx += 1;
+      const rTeam = results[idx];
+      if (rTeam?.status === 'fulfilled') setTeamStaff(rTeam.value.data?.data || []);
+      idx += 1;
+      const rFb = results[idx];
+      if (rFb?.status === 'fulfilled') setFeedbackSummary(rFb.value.data?.data || null);
+      idx += 1;
+    }
+    if (isManager || isKitchen) {
+      const rStock = results[idx];
+      if (rStock?.status === 'fulfilled') setKitchenStocks(rStock.value.data?.data || []);
+    }
+  }, [isManager, isKitchen]);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -82,23 +133,54 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
 
   useEffect(() => {
     fetchOrders();
-  }, [fetchOrders]);
+    fetchRoleExtras();
+  }, [fetchOrders, fetchRoleExtras]);
 
   useEffect(() => {
     if (!socket) return;
     const onOrderEvent = () => {
       fetchOrders();
     };
+    const onNotif = (n: { title?: string; body?: string; type?: string }) => {
+      if (n?.title) setLiveBanner({ title: n.title, body: n.body || '', isSos: n.type === 'sos_alert' });
+      fetchRoleExtras();
+    };
+    const onRoleNotif = (payload: { roles?: string[]; title?: string; body?: string; type?: string }) => {
+      if (payload?.roles?.includes(role) && payload.title) {
+        setLiveBanner({ title: payload.title, body: payload.body || '', isSos: payload.type === 'sos_alert' });
+        fetchRoleExtras();
+      }
+    };
+    const onSos = (alert: any) => {
+      if (isManager) {
+        setLiveBanner({
+          title: `🚨 SOS Alert — Seat ${alert?.seatCode || 'Unknown'}`,
+          body: `${alert?.customerName || 'Customer'} (${alert?.customerPhone || ''})`,
+          isSos: true,
+        });
+        fetchRoleExtras();
+      }
+    };
     socket.on('order:created', onOrderEvent);
     socket.on('order:status_updated', onOrderEvent);
+    socket.on('notification:new', onNotif);
+    socket.on('staff:role_notification', onRoleNotif);
+    socket.on('sos:alert', onSos);
     return () => {
       socket.off('order:created', onOrderEvent);
       socket.off('order:status_updated', onOrderEvent);
+      socket.off('notification:new', onNotif);
+      socket.off('staff:role_notification', onRoleNotif);
+      socket.off('sos:alert', onSos);
     };
-  }, [socket, fetchOrders]);
+  }, [socket, fetchOrders, fetchRoleExtras, role, isManager]);
 
   const { activeQueue, completedList } = useMemo(() => {
-    const activeStatuses = ['placed', 'received', 'accepted', 'preparing', 'ready', 'out_for_delivery'];
+    const activeStatuses = isKitchen
+      ? ['placed', 'received', 'accepted', 'preparing']
+      : isDelivery
+      ? ['ready', 'out_for_delivery']
+      : ['placed', 'received', 'accepted', 'preparing', 'ready', 'out_for_delivery'];
     const doneStatuses = ['delivered', 'completed'];
     const queue = orders
       .filter((o) => activeStatuses.includes(o.status))
@@ -107,23 +189,63 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
       .filter((o) => doneStatuses.includes(o.status))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return { activeQueue: queue, completedList: done };
-  }, [orders]);
+  }, [orders, isKitchen, isDelivery]);
 
   const currentOrder = activeQueue[0] || null;
   const upcomingOrders = activeQueue.slice(1);
   const incomingUnaccepted = activeQueue.filter((o) => o.status === 'placed' || o.status === 'received');
 
   const advanceOrder = async (order: StaffOrder, nextStatus: string) => {
+    if (nextStatus === 'delivered' && deliveryOtpInput.trim().length !== 4) {
+      Alert.alert('OTP Required', 'Ask the customer for their 4-digit Delivery OTP and enter it first.');
+      return;
+    }
     setUpdatingId(order._id);
     try {
       await api.patch(`/partner/orders/${order._id}/status`, {
         status: nextStatus,
         assignedDeliveryStaffId: staff.id,
+        deliveryOtp: nextStatus === 'delivered' ? deliveryOtpInput.trim() : undefined,
       });
+      if (nextStatus === 'delivered') setDeliveryOtpInput('');
       await fetchOrders();
+    } catch (err: any) {
+      Alert.alert('Update Failed', err?.response?.data?.error?.message || 'Unable to update order.');
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const activeSosCount = sosAlerts.filter((a) => a.status === 'active').length;
+
+  const syncFloatingBubble = useCallback(() => {
+    NativeModules.FloatingBubble?.canDrawOverlays?.()
+      .then((ok: boolean) => {
+        setOverlayAllowed(ok);
+        if (ok) {
+          NativeModules.FloatingBubble?.updateCounts?.(activeQueue.length, isManager ? activeSosCount : 0);
+        }
+      })
+      .catch(() => {});
+  }, [activeQueue.length, activeSosCount, isManager]);
+
+  useEffect(() => {
+    syncFloatingBubble();
+  }, [syncFloatingBubble]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncFloatingBubble();
+      }
+    });
+    return () => sub.remove();
+  }, [syncFloatingBubble]);
+
+  const markTodayAttendance = async (status: 'present' | 'half_day' | 'leave') => {
+    setTodayStatus(status);
+    await api.post('/partner/staff/my-attendance', { status });
+    fetchRoleExtras();
   };
 
   const renderStageStepper = (status: string) => {
@@ -168,25 +290,56 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
         </TouchableOpacity>
       </View>
 
-      {/* Tabs */}
-      <View style={styles.tabRow}>
-        <TouchableOpacity
-          onPress={() => setTab('queue')}
-          style={[styles.tabBtn, tab === 'queue' && styles.tabBtnActive]}
-        >
-          <Text style={[styles.tabText, tab === 'queue' && styles.tabTextActive]}>
-            Order Queue ({activeQueue.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setTab('completed')}
-          style={[styles.tabBtn, tab === 'completed' && styles.tabBtnActive]}
-        >
-          <Text style={[styles.tabText, tab === 'completed' && styles.tabTextActive]}>
-            Completed ({completedList.length})
-          </Text>
-        </TouchableOpacity>
+      {/* Today's Self Attendance Check-in + Floating Bubble Permission */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 8 }}>
+        <View style={{ backgroundColor: '#14161A', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '700' }}>TODAY&apos;S ATTENDANCE:</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {(['present', 'half_day', 'leave'] as const).map((st) => (
+              <TouchableOpacity
+                key={st}
+                onPress={() => markTodayAttendance(st)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                  backgroundColor: todayStatus === st ? (st === 'present' ? '#059669' : st === 'half_day' ? '#D97706' : '#C81E2B') : '#0B0C0E',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.1)',
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', textTransform: 'uppercase' }}>
+                  {st.replace('_', ' ')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {!overlayAllowed ? (
+          <TouchableOpacity
+            onPress={() => NativeModules.FloatingBubble?.requestOverlayPermission?.()}
+            style={{ backgroundColor: '#1E293B', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#38BDF8' }}
+          >
+            <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '800', textAlign: 'center' }}>
+              Enable Floating Bubble (Display Over Other Apps) →
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
+
+      {/* Live Role-Based Notification / SOS Banner */}
+      {liveBanner ? (
+        <TouchableOpacity
+          onPress={() => setLiveBanner(null)}
+          style={[styles.incomingBanner, liveBanner.isSos && { backgroundColor: '#7F1D1D', borderColor: '#EF4444' }]}
+        >
+          <Text style={styles.incomingTitle}>{liveBanner.title}</Text>
+          <Text style={styles.incomingMeta}>{liveBanner.body} (Tap to dismiss)</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {/* Role-based content */}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -201,7 +354,127 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
           />
         }
       >
-        {tab === 'queue' ? (
+        {tab === 'sos' ? (
+          <View style={{ gap: 10 }}>
+            {sosAlerts.length === 0 ? (
+              <View style={styles.emptyCard}><Text style={styles.emptySub}>No SOS alerts.</Text></View>
+            ) : (
+              sosAlerts.map((a) => (
+                <View key={a._id} style={styles.queueItemCard}>
+                  <Text style={styles.incomingOrderNum}>🚨 {a.alertRef} · Seat {a.seatCode || 'N/A'} ({a.screenName || 'Screen'})</Text>
+                  <Text style={styles.incomingMeta}>Name: {a.customerName} · Phone: {a.customerPhone}</Text>
+                  <Text style={styles.incomingMeta}>Theatre: {a.theatreName || 'Assigned Theatre'} · Status: {a.status.toUpperCase()}</Text>
+                  <Text style={styles.incomingMeta}>{a.message}</Text>
+                  {a.status === 'active' ? (
+                    <TouchableOpacity
+                      onPress={async () => {
+                        await api.patch(`/partner/sos-alerts/${a._id}`, { status: 'resolved' });
+                        fetchRoleExtras();
+                      }}
+                      style={[styles.acceptMiniBtn, { marginTop: 8, alignSelf: 'flex-start' }]}
+                    >
+                      <Text style={styles.acceptMiniText}>Mark Resolved</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))
+            )}
+          </View>
+        ) : tab === 'stock' ? (
+          <View style={{ gap: 10 }}>
+            {kitchenStocks.length === 0 ? (
+              <View style={styles.emptyCard}><Text style={styles.emptySub}>No kitchen stocks configured.</Text></View>
+            ) : (
+              kitchenStocks.map((st) => (
+                <View key={st._id} style={styles.queueItemCard}>
+                  <Text style={styles.incomingOrderNum}>{st.itemName}</Text>
+                  <Text style={styles.incomingMeta}>Available: {st.currentStock} {st.unit}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        await api.post(`/partner/kitchen-stocks/${st._id}/adjust`, { action: 'taken', quantity: 1, byName: staff.name });
+                        fetchRoleExtras();
+                      }}
+                      style={styles.acceptMiniBtn}
+                    >
+                      <Text style={styles.acceptMiniText}>Take 1 {st.unit} (-)</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        await api.post(`/partner/kitchen-stocks/${st._id}/adjust`, { action: 'added', quantity: 1, byName: staff.name });
+                        fetchRoleExtras();
+                      }}
+                      style={[styles.acceptMiniBtn, { backgroundColor: '#059669' }]}
+                    >
+                      <Text style={styles.acceptMiniText}>Add 1 (+)</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        ) : tab === 'team' ? (
+          <View style={{ gap: 10 }}>
+            {teamStaff.length === 0 ? (
+              <View style={styles.emptyCard}><Text style={styles.emptySub}>No staff members found.</Text></View>
+            ) : (
+              teamStaff.map((member) => (
+                <View key={member._id} style={styles.queueItemCard}>
+                  <Text style={styles.incomingOrderNum}>
+                    {member.name} {member.staffCode ? `(${member.staffCode})` : ''}
+                  </Text>
+                  <Text style={styles.incomingMeta}>
+                    {String(member.staffRole || '').toUpperCase()} · {member.phone} · {member.isActive ? 'ACTIVE' : 'INACTIVE'}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      await api.patch(`/partner/staff/${member._id}`, { isActive: !member.isActive });
+                      fetchRoleExtras();
+                    }}
+                    style={[styles.acceptMiniBtn, { marginTop: 8, alignSelf: 'flex-start', backgroundColor: member.isActive ? '#374151' : '#059669' }]}
+                  >
+                    <Text style={styles.acceptMiniText}>{member.isActive ? 'Deactivate' : 'Activate'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+            {isManager && feedbackSummary ? (
+              <View style={styles.queueItemCard}>
+                <Text style={styles.incomingOrderNum}>
+                  Customer Delivery Ratings ({feedbackSummary.avgRating}★ · {feedbackSummary.count} reviews)
+                </Text>
+                {(feedbackSummary.feedbacks || []).slice(0, 5).map((fb: any) => (
+                  <Text key={fb._id} style={styles.incomingMeta}>
+                    • {fb.orderNumber} (Seat {fb.seatCodeSnapshot}): {fb.deliveryRating}★ {fb.deliveryFeedback ? `— "${fb.deliveryFeedback}"` : ''}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : tab === 'my_info' ? (
+          <View style={{ gap: 12 }}>
+            <View style={styles.queueItemCard}>
+              <Text style={styles.incomingOrderNum}>Monthly Salary: ₹{Number(mySummary?.staff?.monthlySalary || 0).toLocaleString('en-IN')}</Text>
+              <Text style={styles.incomingMeta}>
+                {mySummary?.staff?.lastSalaryPaidAt
+                  ? `Last Paid: ₹${mySummary.staff.lastSalaryAmount} on ${new Date(mySummary.staff.lastSalaryPaidAt).toLocaleDateString()}`
+                  : 'Salary payment record pending'}
+              </Text>
+            </View>
+            <View style={styles.queueItemCard}>
+              <Text style={styles.incomingOrderNum}>Recent Attendance ({mySummary?.attendance?.length || 0} days)</Text>
+              {(mySummary?.attendance || []).slice(0, 7).map((att: any) => (
+                <Text key={att._id} style={styles.incomingMeta}>{att.date} — {att.status.toUpperCase()}</Text>
+              ))}
+            </View>
+            <View style={styles.queueItemCard}>
+              <Text style={styles.incomingOrderNum}>Role Notifications</Text>
+              {(mySummary?.notifications || []).slice(0, 8).map((n: any) => (
+                <Text key={n._id} style={styles.incomingMeta}>• {n.title}: {n.body}</Text>
+              ))}
+            </View>
+          </View>
+        ) : tab === 'queue' ? (
           <>
             {/* Incoming Unaccepted Orders Alert */}
             {incomingUnaccepted.length > 0 && currentOrder && currentOrder.status !== 'placed' && currentOrder.status !== 'received' ? (
@@ -302,25 +575,52 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
                 </View>
 
                 {NEXT_STAGE_MAP[currentOrder.status] ? (
-                  <TouchableOpacity
-                    disabled={updatingId === currentOrder._id}
-                    onPress={() => advanceOrder(currentOrder, NEXT_STAGE_MAP[currentOrder.status].nextStatus)}
-                    style={[
-                      styles.primaryActionBtn,
-                      { backgroundColor: NEXT_STAGE_MAP[currentOrder.status].color },
-                    ]}
-                    activeOpacity={0.85}
-                  >
-                    {updatingId === currentOrder._id ? (
-                      <ActivityIndicator color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.primaryActionText}>
-                        {currentOrder.paymentMethod === 'cod' && currentOrder.status === 'out_for_delivery'
+                  <View style={{ gap: 8 }}>
+                    {currentOrder.status === 'out_for_delivery' ? (
+                      <TextInput
+                        value={deliveryOtpInput}
+                        onChangeText={setDeliveryOtpInput}
+                        placeholder="Enter 4-digit Customer Delivery OTP"
+                        placeholderTextColor="#9CA3AF"
+                        keyboardType="number-pad"
+                        maxLength={4}
+                        style={{
+                          backgroundColor: '#0B0C0E',
+                          borderWidth: 1,
+                          borderColor: '#C81E2B',
+                          borderRadius: 10,
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                          color: '#FFFFFF',
+                          fontSize: 15,
+                          fontWeight: '800',
+                          letterSpacing: 4,
+                          textAlign: 'center',
+                        }}
+                      />
+                    ) : null}
+                    <TouchableOpacity
+                      disabled={updatingId === currentOrder._id}
+                      onPress={() => advanceOrder(currentOrder, NEXT_STAGE_MAP[currentOrder.status].nextStatus)}
+                      style={[
+                        styles.primaryActionBtn,
+                        { backgroundColor: NEXT_STAGE_MAP[currentOrder.status].color },
+                      ]}
+                      activeOpacity={0.85}
+                    >
+                      {updatingId === currentOrder._id ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.primaryActionText}>
+                          {currentOrder.status === 'out_for_delivery'
+                            ? 'Verify 4-Digit OTP & Complete Delivery'
+                            : currentOrder.paymentMethod === 'cod' && currentOrder.status === 'out_for_delivery'
                           ? `Collect ₹${currentOrder.totalAmount} Cash & Deliver`
                           : NEXT_STAGE_MAP[currentOrder.status].buttonLabel}
                       </Text>
                     )}
                   </TouchableOpacity>
+                  </View>
                 ) : null}
               </View>
             )}
@@ -387,6 +687,91 @@ export function StaffQueueScreen({ staff, socket, onLogout }: StaffQueueScreenPr
           </View>
         )}
       </ScrollView>
+
+      {/* Bottom Navigation Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: '#14161A',
+          borderTopWidth: 1,
+          borderTopColor: 'rgba(255,255,255,0.1)',
+          paddingVertical: 8,
+          paddingHorizontal: 6,
+          justifyContent: 'space-around',
+          alignItems: 'center',
+        }}
+      >
+        <TouchableOpacity onPress={() => setTab('queue')} style={{ alignItems: 'center', flex: 1 }}>
+          <Text style={{ fontSize: 16 }}>🍿</Text>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'queue' ? '#C81E2B' : '#9CA3AF' }}>
+            {isKitchen ? 'Kitchen' : isDelivery ? 'Delivery' : 'Orders'} ({activeQueue.length})
+          </Text>
+        </TouchableOpacity>
+
+        {isManager ? (
+          <TouchableOpacity onPress={() => setTab('sos')} style={{ alignItems: 'center', flex: 1 }}>
+            <Text style={{ fontSize: 16 }}>🚨</Text>
+            <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'sos' ? '#C81E2B' : activeSosCount > 0 ? '#FCA5A5' : '#9CA3AF' }}>
+              SOS ({activeSosCount})
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {isManager || isKitchen ? (
+          <TouchableOpacity onPress={() => setTab('stock')} style={{ alignItems: 'center', flex: 1 }}>
+            <Text style={{ fontSize: 16 }}>📦</Text>
+            <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'stock' ? '#C81E2B' : '#9CA3AF' }}>
+              Stock
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {isManager ? (
+          <TouchableOpacity onPress={() => setTab('team')} style={{ alignItems: 'center', flex: 1 }}>
+            <Text style={{ fontSize: 16 }}>👥</Text>
+            <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'team' ? '#C81E2B' : '#9CA3AF' }}>
+              Team
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity onPress={() => setTab('completed')} style={{ alignItems: 'center', flex: 1 }}>
+          <Text style={{ fontSize: 16 }}>✅</Text>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'completed' ? '#C81E2B' : '#9CA3AF' }}>
+            Done
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => setTab('my_info')} style={{ alignItems: 'center', flex: 1 }}>
+          <Text style={{ fontSize: 16 }}>💰</Text>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: tab === 'my_info' ? '#C81E2B' : '#9CA3AF' }}>
+            Salary
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* In-App Rapido-Style Floating Status Pill */}
+      {(activeQueue.length > 0 || (isManager && activeSosCount > 0)) ? (
+        <TouchableOpacity
+          onPress={() => setTab(isManager && activeSosCount > 0 ? 'sos' : 'queue')}
+          style={{
+            position: 'absolute',
+            right: 16,
+            bottom: 70,
+            backgroundColor: isManager && activeSosCount > 0 ? '#C81E2B' : '#14161A',
+            borderWidth: 2,
+            borderColor: isManager && activeSosCount > 0 ? '#FCA5A5' : '#C81E2B',
+            borderRadius: 28,
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            elevation: 8,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+            🍿 {activeQueue.length} Orders{isManager && activeSosCount > 0 ? `  •  🚨 SOS: ${activeSosCount}` : ''}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }

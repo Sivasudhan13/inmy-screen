@@ -13,6 +13,7 @@ import {
   LogOut,
   ShieldAlert,
   Activity,
+  Megaphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -82,6 +83,9 @@ export function Layout() {
           </NavLink>
           <NavLink to="/finance" className={navClass}>
             <Wallet className="w-4 h-4" /> Finance & Reports
+          </NavLink>
+          <NavLink to="/screen-ads" className={navClass}>
+            <Megaphone className="w-4 h-4" /> Screen Ads & Payouts
           </NavLink>
         </nav>
 

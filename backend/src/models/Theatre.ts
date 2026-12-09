@@ -5,6 +5,7 @@ export interface ITheatre extends Document {
   name: string;
   ownerName: string;
   contactNumber: string;
+  managerPhone?: string;
   email: string;
   address: string;
   city: string;
@@ -31,6 +32,7 @@ const TheatreSchema = new Schema<ITheatre>(
     name: { type: String, required: true, trim: true },
     ownerName: { type: String, required: true, trim: true },
     contactNumber: { type: String, required: true, trim: true },
+    managerPhone: { type: String, trim: true },
     email: { type: String, required: true, lowercase: true, trim: true },
     address: { type: String, required: true },
     city: { type: String, required: true, index: true },

@@ -12,8 +12,34 @@ interface ServerBill {
   subtotal: number;
   discountAmount: number;
   taxAmount: number;
+  gstAmount?: number;
   platformFee: number;
+  convenienceFee?: number;
   totalAmount: number;
+}
+
+function normalizeBill(bill: ServerBill): ServerBill {
+  if (typeof bill.convenienceFee === 'number') return bill;
+  const foodPrice = Number(Math.max(0, bill.subtotal - (bill.discountAmount || 0)).toFixed(2));
+  if (foodPrice <= 0) return { ...bill, convenienceFee: 0, gstAmount: 0 };
+  const transactionFee = Number((foodPrice * 0.07).toFixed(2));
+  const platformFee = Number((foodPrice * 0.01).toFixed(2));
+  const infrastructureFee = 6;
+  const applicationFee = Number((foodPrice * 0.01).toFixed(2));
+  const applicationFeeGst = Number((applicationFee * 0.18).toFixed(2));
+  const convenienceFee = Number((transactionFee + platformFee + infrastructureFee + applicationFee).toFixed(2));
+  const convenienceFeeGst = Number((convenienceFee * 0.18).toFixed(2));
+  const gstAmount = Number((convenienceFeeGst + applicationFeeGst).toFixed(2));
+  const totalTaxAmount = Number(((bill.taxAmount || 0) + gstAmount).toFixed(2));
+  const totalAmount = Number((foodPrice + (bill.taxAmount || 0) + convenienceFee + gstAmount).toFixed(2));
+  return {
+    ...bill,
+    platformFee,
+    convenienceFee,
+    gstAmount,
+    taxAmount: totalTaxAmount,
+    totalAmount,
+  };
 }
 
 export function CartPage() {
@@ -36,7 +62,7 @@ export function CartPage() {
           quantity: c.quantity,
         })),
       })
-      .then((res) => setBill(res.data.data))
+      .then((res) => setBill(normalizeBill(res.data.data)))
       .catch(() => {});
   }, [cart, verifiedSeat]);
 
@@ -96,14 +122,21 @@ export function CartPage() {
 
             {bill && (
               <div className="bg-[#151515] border border-white/10 rounded-2xl p-5 space-y-2.5 text-sm">
-                <div className="flex justify-between text-[#777777]"><span>Item Total</span><span>₹{bill.subtotal.toFixed(2)}</span></div>
+                <div className="text-xs font-bold uppercase text-[#777777] pb-1">Order Summary</div>
+                <div className="flex justify-between text-[#777777]"><span>Food Price</span><span>₹{bill.subtotal.toFixed(2)}</span></div>
                 {bill.discountAmount > 0 && (
                   <div className="flex justify-between text-[#16834A]"><span>Discount</span><span>-₹{bill.discountAmount.toFixed(2)}</span></div>
                 )}
-                <div className="flex justify-between text-[#777777]"><span>Taxes</span><span>₹{bill.taxAmount.toFixed(2)}</span></div>
-                <div className="flex justify-between text-[#777777]"><span>Platform Fee</span><span>₹{bill.platformFee.toFixed(2)}</span></div>
+                <div className="flex justify-between text-[#777777]">
+                  <span>Convenience Fee</span>
+                  <span>₹{(bill.convenienceFee ?? bill.platformFee).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-[#777777]">
+                  <span>GST</span>
+                  <span>₹{bill.taxAmount.toFixed(2)}</span>
+                </div>
                 <div className="flex justify-between font-extrabold text-base pt-2 border-t border-white/10">
-                  <span>Final Payable</span>
+                  <span>Total Payable</span>
                   <span className="text-[#E53935]">₹{bill.totalAmount.toFixed(2)}</span>
                 </div>
               </div>
@@ -164,7 +197,7 @@ export function CheckoutPage() {
           quantity: c.quantity,
         })),
       })
-      .then((res) => setBill(res.data.data));
+      .then((res) => setBill(normalizeBill(res.data.data)));
   }, [cart, verifiedSeat]);
 
   if (!verifiedSeat || cart.length === 0) {
@@ -354,14 +387,21 @@ export function CheckoutPage() {
 
             {bill && (
               <div className="bg-[#151515] border border-white/10 rounded-2xl p-4 space-y-2 text-xs">
-                <div className="flex justify-between text-[#777777]"><span>Subtotal</span><span>₹{bill.subtotal.toFixed(2)}</span></div>
+                <div className="text-xs font-bold uppercase text-[#777777] pb-1">Order Summary</div>
+                <div className="flex justify-between text-[#777777]"><span>Food Price</span><span>₹{bill.subtotal.toFixed(2)}</span></div>
                 {bill.discountAmount > 0 && (
                   <div className="flex justify-between text-[#16834A]"><span>Discount</span><span>-₹{bill.discountAmount.toFixed(2)}</span></div>
                 )}
-                <div className="flex justify-between text-[#777777]"><span>Taxes</span><span>₹{bill.taxAmount.toFixed(2)}</span></div>
-                <div className="flex justify-between text-[#777777]"><span>Platform Fee</span><span>₹{bill.platformFee.toFixed(2)}</span></div>
+                <div className="flex justify-between text-[#777777]">
+                  <span>Convenience Fee</span>
+                  <span>₹{(bill.convenienceFee ?? bill.platformFee).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-[#777777]">
+                  <span>GST</span>
+                  <span>₹{bill.taxAmount.toFixed(2)}</span>
+                </div>
                 <div className="flex justify-between items-center text-sm font-black pt-2 border-t border-white/10">
-                  <span>Grand Total</span>
+                  <span>Total Payable</span>
                   <span className="text-lg text-[#E53935]">₹{bill.totalAmount.toFixed(2)}</span>
                 </div>
               </div>

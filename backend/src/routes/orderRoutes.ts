@@ -21,8 +21,9 @@ import { asyncHandler, AppError } from '../utils/errors';
 import { authenticate, requireActor, assertTheatreAccess } from '../middleware/auth';
 import { generateRef } from '../utils/crypto';
 import { env } from '../config/env';
+import { calculateOrderFees } from '../utils/pricing';
 import { emitOrderUpdate } from '../services/socketService';
-import { sendNotification } from '../services/notificationService';
+import { sendNotification, sendRoleBasedStaffNotification } from '../services/notificationService';
 import { recordOrderFinancials, ensureDigitalInvoice, streamInvoicePdf } from '../services/financeService';
 
 export const customerOrderRouter = Router();
@@ -169,8 +170,10 @@ customerOrderRouter.post(
       );
     }
 
-    const platformFee = env.platformFeeInr;
-    const totalAmount = Number((subtotal - discountAmount + taxAmount + platformFee).toFixed(2));
+    const netFoodPrice = Number((subtotal - discountAmount).toFixed(2));
+    const fees = calculateOrderFees(netFoodPrice, taxAmount);
+
+    const deliveryOtp = String(Math.floor(1000 + Math.random() * 9000));
 
     const order = await Order.create({
       orderNumber: generateRef('IMS'),
@@ -188,12 +191,20 @@ customerOrderRouter.post(
       showTimeSnapshot: show.showTimeLabel,
       subtotal: Number(subtotal.toFixed(2)),
       discountAmount: Number(discountAmount.toFixed(2)),
-      taxAmount: Number(taxAmount.toFixed(2)),
-      platformFee,
-      totalAmount,
+      taxAmount: fees.totalTaxAmount,
+      platformFee: fees.platformFee,
+      transactionFee: fees.transactionFee,
+      infrastructureFee: fees.infrastructureFee,
+      applicationFee: fees.applicationFee,
+      applicationFeeGst: fees.applicationFeeGst,
+      convenienceFee: fees.convenienceFee,
+      convenienceFeeGst: fees.convenienceFeeGst,
+      gstAmount: fees.gstAmount,
+      totalAmount: fees.totalAmount,
       paymentMethod: body.paymentMethod,
       paymentStatus: body.paymentMethod === 'cod' ? 'pending' : 'pending',
       status: 'placed',
+      deliveryOtp,
       idempotencyKey: body.idempotencyKey,
       statusHistory: [{ status: 'placed', timestamp: new Date(), note: 'Order placed by customer' }],
     });
@@ -219,6 +230,14 @@ customerOrderRouter.post(
         body: `Your order for Seat ${order.seatCodeSnapshot} (${order.screenNameSnapshot}) has been sent to the kitchen.`,
         type: 'order_update',
         data: { orderId: order._id },
+      });
+      await sendRoleBasedStaffNotification({
+        theatreId: order.theatreId,
+        roles: ['manager', 'kitchen', 'cashier'],
+        title: `🍿 New COD Order ${order.orderNumber}`,
+        body: `Seat ${order.seatCodeSnapshot} (${order.screenNameSnapshot}) • ₹${order.totalAmount.toFixed(2)}`,
+        type: 'order_update',
+        data: { orderId: String(order._id), orderNumber: order.orderNumber, seatCode: order.seatCodeSnapshot },
       });
     }
 
@@ -286,6 +305,31 @@ customerOrderRouter.get(
       throw new AppError('Forbidden', 403, 'FORBIDDEN');
     }
     return streamInvoicePdf(order, res);
+  })
+);
+
+customerOrderRouter.post(
+  '/:id/feedback',
+  requireActor('customer'),
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      rating: z.number().int().min(1).max(5),
+      feedback: z.string().trim().max(500).optional(),
+    });
+    const body = schema.parse(req.body);
+    const order = await Order.findById(req.params.id);
+    if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
+    if (order.customerId.toString() !== req.auth!.sub) {
+      throw new AppError('Forbidden', 403, 'FORBIDDEN');
+    }
+    if (order.status !== 'delivered' && order.status !== 'completed') {
+      throw new AppError('You can rate after delivery is completed', 400, 'NOT_DELIVERED_YET');
+    }
+    order.deliveryRating = body.rating;
+    order.deliveryFeedback = body.feedback;
+    order.ratedAt = new Date();
+    await order.save();
+    res.json({ success: true, data: order });
   })
 );
 
@@ -361,12 +405,19 @@ partnerOrderRouter.patch(
       assignedDeliveryStaffId: z.string().optional(),
       note: z.string().optional(),
       codCollected: z.boolean().optional(),
+      deliveryOtp: z.string().optional(),
     });
     const body = schema.parse(req.body);
 
     const order = await Order.findById(req.params.id);
     if (!order) throw new AppError('Order not found', 404, 'ORDER_NOT_FOUND');
     assertTheatreAccess(req.auth!, order.theatreId.toString());
+
+    if ((body.status === 'delivered' || body.status === 'completed') && order.deliveryOtp) {
+      if (!body.deliveryOtp || body.deliveryOtp.trim() !== order.deliveryOtp) {
+        throw new AppError('Invalid 4-digit delivery OTP. Ask the customer for their OTP.', 400, 'INVALID_DELIVERY_OTP');
+      }
+    }
 
     order.status = body.status;
     if (body.etaMinutes) order.etaMinutes = body.etaMinutes;
@@ -393,6 +444,17 @@ partnerOrderRouter.patch(
 
     await order.save();
     emitOrderUpdate(order, 'order:status_updated');
+
+    if (body.status === 'ready') {
+      await sendRoleBasedStaffNotification({
+        theatreId: order.theatreId,
+        roles: ['delivery', 'manager'],
+        title: `🛵 Order Ready — ${order.orderNumber}`,
+        body: `Deliver to Seat ${order.seatCodeSnapshot} (${order.screenNameSnapshot})`,
+        type: 'order_update',
+        data: { orderId: String(order._id), orderNumber: order.orderNumber, seatCode: order.seatCodeSnapshot },
+      });
+    }
 
     await sendNotification({
       recipientType: 'customer',

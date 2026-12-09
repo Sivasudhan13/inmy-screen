@@ -17,6 +17,11 @@ import {
   ChevronRight,
   Phone,
   Users,
+  Megaphone,
+  Menu,
+  X,
+  Contact,
+  Package,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -27,6 +32,7 @@ export function Layout() {
   const [activeSosCount, setActiveSosCount] = useState(0);
   const [theatreMenuOpen, setTheatreMenuOpen] = useState(true);
   const [qrMenuOpen, setQrMenuOpen] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const refreshLiveCount = () => {
     api
@@ -75,8 +81,44 @@ export function Layout() {
     }`;
 
   return (
-    <div className="min-h-screen flex bg-[#0B0C0E] text-[#F7F3EB]">
-      <aside className="w-64 bg-[#14161A] border-r border-white/10 flex flex-col shrink-0">
+    <div className="min-h-screen flex flex-col md:flex-row bg-[#0B0C0E] text-[#F7F3EB]">
+      {/* Mobile Header */}
+      <header className="md:hidden sticky top-0 z-40 bg-[#14161A] border-b border-white/10 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#C81E2B] flex items-center justify-center font-black text-white text-xs">
+            IP
+          </div>
+          <div>
+            <div className="font-bold tracking-wider text-xs">IN MY SCREEN</div>
+            <div className="text-[10px] text-[#C81E2B] font-bold uppercase tracking-widest">PARTNER</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen((v) => !v)}
+          aria-label="Toggle Menu"
+          className="p-2 rounded-lg bg-[#0B0C0E] border border-white/10 text-[#F7F3EB]"
+        >
+          {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </header>
+
+      {/* Mobile Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/70 md:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+
+      <aside
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a')) setMobileNavOpen(false);
+        }}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#14161A] border-r border-white/10 flex flex-col shrink-0 transform transition-transform duration-200 md:static md:translate-x-0 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="p-5 border-b border-white/10">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-[#C81E2B] flex items-center justify-center font-black text-white">
@@ -114,6 +156,12 @@ export function Layout() {
           </NavLink>
           <NavLink to="/staff" className={navClass}>
             <span className="flex items-center gap-3"><Users className="w-4 h-4" /> Staff Accounts</span>
+          </NavLink>
+          <NavLink to="/crm" className={navClass}>
+            <span className="flex items-center gap-3"><Contact className="w-4 h-4" /> CRM (Employees)</span>
+          </NavLink>
+          <NavLink to="/screen-ads" className={navClass}>
+            <span className="flex items-center gap-3"><Megaphone className="w-4 h-4" /> Screen Ads</span>
           </NavLink>
 
           {/* Collapsible Theatre Management */}
@@ -176,6 +224,9 @@ export function Layout() {
           <NavLink to="/menu" className={navClass}>
             <span className="flex items-center gap-3"><UtensilsCrossed className="w-4 h-4" /> Menu & Inventory</span>
           </NavLink>
+          <NavLink to="/kitchen-management" className={navClass}>
+            <span className="flex items-center gap-3"><Package className="w-4 h-4" /> Kitchen Management</span>
+          </NavLink>
           <NavLink to="/analytics" className={navClass}>
             <span className="flex items-center gap-3"><BarChart3 className="w-4 h-4" /> Sales & Analytics</span>
           </NavLink>
@@ -202,7 +253,7 @@ export function Layout() {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+      <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
     </div>

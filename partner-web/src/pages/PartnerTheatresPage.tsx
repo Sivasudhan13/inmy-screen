@@ -9,6 +9,8 @@ interface Theatre {
   name: string;
   theatreCode: string;
   city: string;
+  managerPhone?: string;
+  contactNumber?: string;
 }
 
 interface Screen {
@@ -28,6 +30,8 @@ export function PartnerTheatresPage() {
   const [editingScreen, setEditingScreen] = useState<Screen | null>(null);
   const [newScreen, setNewScreen] = useState({ name: '', screenNumber: 1 });
   const [showForm, setShowForm] = useState({ screenId: '', movieTitle: '', showTimeLabel: '6:30 PM' });
+  const [managerPhone, setManagerPhone] = useState('');
+  const [savingPhone, setSavingPhone] = useState(false);
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
@@ -44,7 +48,10 @@ export function PartnerTheatresPage() {
   };
 
   useEffect(() => {
-    if (selectedTheatre) loadScreens(selectedTheatre._id);
+    if (selectedTheatre) {
+      loadScreens(selectedTheatre._id);
+      setManagerPhone(selectedTheatre.managerPhone || selectedTheatre.contactNumber || '');
+    }
   }, [selectedTheatre]);
 
   const handleAddScreen = async (e: React.FormEvent) => {
@@ -86,6 +93,23 @@ export function PartnerTheatresPage() {
     setShowForm({ ...showForm, movieTitle: '' });
   };
 
+  const handleSaveManagerPhone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTheatre || managerPhone.trim().length < 10) return;
+    setSavingPhone(true);
+    try {
+      const res = await api.patch(`/partner/theatres/${selectedTheatre._id}/manager-phone`, {
+        managerPhone: managerPhone.trim(),
+      });
+      const updated = res.data.data as Theatre;
+      setTheatres((prev) => prev.map((t) => (t._id === updated._id ? { ...t, managerPhone: updated.managerPhone } : t)));
+      setSelectedTheatre((prev) => (prev ? { ...prev, managerPhone: updated.managerPhone } : prev));
+      setMsg('Theatre Manager Support Phone updated!');
+    } finally {
+      setSavingPhone(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -114,6 +138,29 @@ export function PartnerTheatresPage() {
       </div>
 
       {selectedTheatre && (
+        <div className="space-y-6">
+          <form onSubmit={handleSaveManagerPhone} className="bg-[#14161A] border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="flex-1">
+              <label className="block text-xs font-bold uppercase text-[#8B909A] mb-1">
+                Theatre Manager Phone (Shown as Customer Support Number)
+              </label>
+              <input
+                value={managerPhone}
+                onChange={(e) => setManagerPhone(e.target.value)}
+                placeholder="e.g. +91 98765 43210"
+                required
+                className="w-full bg-[#0B0C0E] border border-white/10 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingPhone}
+              className="px-5 py-2 rounded-lg bg-[#C81E2B] hover:bg-[#b01824] text-white text-xs font-bold shrink-0"
+            >
+              {savingPhone ? 'Saving...' : 'Save Support Number'}
+            </button>
+          </form>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-3">
             {screens.map((s) => (
@@ -209,6 +256,7 @@ export function PartnerTheatresPage() {
               </button>
             </form>
           </div>
+        </div>
         </div>
       )}
 

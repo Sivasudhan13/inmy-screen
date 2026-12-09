@@ -15,45 +15,68 @@ import { asyncHandler, AppError } from '../utils/errors';
 import { authenticate, requireActor, requirePartnerPermission, assertTheatreAccess } from '../middleware/auth';
 
 import { env } from '../config/env';
+import { calculateOrderFees } from '../utils/pricing';
 import { uploadProductImageFile } from '../services/storageService';
 
 export const menuRouter = Router();
 export const cartRouter = Router();
 export const partnerMenuRouter = Router();
 
+// Lightweight 30s TTL cache for theatre menus (handles 500+ concurrent interval reads with zero DB spike)
+const MENU_CACHE_TTL_MS = 30_000;
+const menuCache = new Map<string, { expiresAt: number; payload: { categories: unknown[]; products: unknown[] } }>();
+
+export function invalidateTheatreMenuCache(theatreId: string): void {
+  menuCache.delete(theatreId);
+}
+
 // --- PUBLIC / CUSTOMER MENU ---
 menuRouter.get(
   '/theatre/:theatreId',
   asyncHandler(async (req, res) => {
-    const { theatreId } = req.params;
+    const theatreId = String(req.params.theatreId);
     const { search, categoryId } = req.query;
 
+    if (!search && !categoryId) {
+      const cached = menuCache.get(theatreId);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.json({ success: true, data: cached.payload });
+        return;
+      }
+    }
+
     const [categories, products] = await Promise.all([
-      FoodCategory.find({ theatreId, isActive: true }).sort({ sortOrder: 1, name: 1 }),
+      FoodCategory.find({ theatreId, isActive: true }).sort({ sortOrder: 1, name: 1 }).lean(),
       FoodProduct.find({
         theatreId,
         isActive: true,
         ...(categoryId ? { categoryId } : {}),
         ...(search ? { name: { $regex: String(search), $options: 'i' } } : {}),
-      }).sort({ name: 1 }),
+      })
+        .sort({ name: 1 })
+        .lean(),
     ]);
 
     const productIds = products.map((p) => p._id);
     const [variants, addons, inventories] = await Promise.all([
-      ProductVariant.find({ productId: { $in: productIds } }),
-      ProductAddon.find({ productId: { $in: productIds } }),
-      Inventory.find({ productId: { $in: productIds } }),
+      ProductVariant.find({ productId: { $in: productIds } }).lean(),
+      ProductAddon.find({ productId: { $in: productIds } }).lean(),
+      Inventory.find({ productId: { $in: productIds } }).lean(),
     ]);
 
     const vMap = new Map<string, typeof variants>();
     for (const v of variants) {
       const k = v.productId.toString();
-      vMap.set(k, [...(vMap.get(k) || []), v]);
+      const arr = vMap.get(k);
+      if (arr) arr.push(v);
+      else vMap.set(k, [v]);
     }
     const aMap = new Map<string, typeof addons>();
     for (const a of addons) {
       const k = a.productId.toString();
-      aMap.set(k, [...(aMap.get(k) || []), a]);
+      const arr = aMap.get(k);
+      if (arr) arr.push(a);
+      else aMap.set(k, [a]);
     }
     const iMap = new Map(inventories.map((i) => [i.productId.toString(), i]));
 
@@ -61,7 +84,7 @@ menuRouter.get(
       const inv = iMap.get(p._id.toString());
       const inStock = !inv || !inv.trackInventory || inv.stockQuantity > 0;
       return {
-        ...p.toObject(),
+        ...p,
         variants: vMap.get(p._id.toString()) || [],
         addons: aMap.get(p._id.toString()) || [],
         stockQuantity: inv?.stockQuantity ?? 100,
@@ -69,7 +92,11 @@ menuRouter.get(
       };
     });
 
-    res.json({ success: true, data: { categories, products: enrichedProducts } });
+    const payload = { categories, products: enrichedProducts };
+    if (!search && !categoryId) {
+      menuCache.set(theatreId, { expiresAt: Date.now() + MENU_CACHE_TTL_MS, payload });
+    }
+    res.json({ success: true, data: payload });
   })
 );
 
@@ -169,17 +196,24 @@ menuRouter.post(
       });
     }
 
-    const platformFee = body.items.length > 0 ? env.platformFeeInr : 0;
-    const totalAmount = Number((subtotal - discountAmount + taxAmount + platformFee).toFixed(2));
+    const netFoodPrice = Number((subtotal - discountAmount).toFixed(2));
+    const fees = body.items.length > 0 ? calculateOrderFees(netFoodPrice, taxAmount) : calculateOrderFees(0, 0);
     res.json({
       success: true,
       data: {
         items: validatedItems,
         subtotal: Number(subtotal.toFixed(2)),
         discountAmount: Number(discountAmount.toFixed(2)),
-        taxAmount: Number(taxAmount.toFixed(2)),
-        platformFee,
-        totalAmount,
+        taxAmount: fees.totalTaxAmount,
+        gstAmount: fees.gstAmount,
+        transactionFee: fees.transactionFee,
+        platformFee: fees.platformFee,
+        infrastructureFee: fees.infrastructureFee,
+        applicationFee: fees.applicationFee,
+        applicationFeeGst: fees.applicationFeeGst,
+        convenienceFee: fees.convenienceFee,
+        convenienceFeeGst: fees.convenienceFeeGst,
+        totalAmount: fees.totalAmount,
       },
     });
   })

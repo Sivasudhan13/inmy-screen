@@ -43,6 +43,12 @@ export function HomeScreen() {
         </View>
       </View>
 
+      <TouchableOpacity style={styles.adBanner} onPress={() => nav.navigate('ScreenAdvertising')}>
+        <Text style={styles.adBannerBadge}>TAMIL NADU THEATRE SCREEN ADS</Text>
+        <Text style={styles.adBannerTitle}>Advertise Your Business on Big Screens →</Text>
+        <Text style={styles.adBannerSub}>10s–60s video ads • From ₹2,500/week (~₹89/show avg)</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity style={styles.scanCta} onPress={() => nav.navigate('QrScanner')}>
         <Text style={styles.scanCtaBadge}>THEATRE SEAT ORDERING</Text>
         <Text style={styles.scanCtaTitle}>SCAN YOUR SEAT QR</Text>
@@ -94,6 +100,17 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', gap: 8 },
   pillBtn: { backgroundColor: COLORS.charcoal, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border },
   pillText: { color: COLORS.cream, fontSize: 12, fontWeight: '600' },
+  adBanner: {
+    backgroundColor: COLORS.charcoal,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(229,57,53,0.45)',
+    marginBottom: 14,
+  },
+  adBannerBadge: { color: COLORS.red, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  adBannerTitle: { color: COLORS.cream, fontSize: 14, fontWeight: '800', marginTop: 3 },
+  adBannerSub: { color: COLORS.muted, fontSize: 11, marginTop: 2 },
   scanCta: {
     backgroundColor: COLORS.red,
     borderRadius: 20,

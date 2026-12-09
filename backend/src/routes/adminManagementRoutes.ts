@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import crypto from 'crypto';
+import { getOrderFeeDeduction } from '../utils/pricing';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import {
@@ -438,7 +439,7 @@ router.get(
 
     for (const o of orders) {
       const amt = Number(o.totalAmount || 0);
-      const fee = Number(o.platformFee ?? 1);
+      const fee = getOrderFeeDeduction(o);
       totalSales += amt;
       if (o.paymentMethod === 'cod') {
         codOrdersCount += 1;
@@ -727,7 +728,21 @@ router.get(
       Order.countDocuments(orderMatch),
       Order.aggregate([
         { $match: { ...orderMatch, status: { $nin: ['rejected', 'cancelled'] } } },
-        { $group: { _id: null, totalSales: { $sum: '$totalAmount' }, totalFees: { $sum: '$platformFee' } } },
+        {
+          $group: {
+            _id: null,
+            totalSales: { $sum: '$totalAmount' },
+            totalFees: {
+              $sum: {
+                $cond: [
+                  { $gt: ['$convenienceFee', 0] },
+                  { $add: ['$convenienceFee', { $ifNull: ['$gstAmount', 0] }] },
+                  '$platformFee',
+                ],
+              },
+            },
+          },
+        },
       ]),
       Order.aggregate([
         { $match: { ...orderMatch, paymentMethod: 'online', paymentStatus: 'paid' } },
@@ -777,7 +792,21 @@ router.get(
           Order.countDocuments({ theatreId: { $in: p.assignedTheatres } }),
           Order.aggregate([
             { $match: { theatreId: { $in: p.assignedTheatres }, status: { $nin: ['rejected', 'cancelled'] } } },
-            { $group: { _id: null, sales: { $sum: '$totalAmount' }, fees: { $sum: '$platformFee' } } },
+            {
+              $group: {
+                _id: null,
+                sales: { $sum: '$totalAmount' },
+                fees: {
+                  $sum: {
+                    $cond: [
+                      { $gt: ['$convenienceFee', 0] },
+                      { $add: ['$convenienceFee', { $ifNull: ['$gstAmount', 0] }] },
+                      '$platformFee',
+                    ],
+                  },
+                },
+              },
+            },
           ]),
           SeatQRCode.countDocuments({ theatreId: { $in: p.assignedTheatres }, status: 'active' }),
         ]);
@@ -809,7 +838,15 @@ router.get(
           theatreName: { $first: '$theatreNameSnapshot' },
           ordersCount: { $sum: 1 },
           totalSales: { $sum: '$totalAmount' },
-          platformFees: { $sum: '$platformFee' },
+          platformFees: {
+            $sum: {
+              $cond: [
+                { $gt: ['$convenienceFee', 0] },
+                { $add: ['$convenienceFee', { $ifNull: ['$gstAmount', 0] }] },
+                '$platformFee',
+              ],
+            },
+          },
         },
       },
       { $sort: { totalSales: -1 } },

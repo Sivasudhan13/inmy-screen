@@ -14,6 +14,7 @@ import { PartnersPage } from './pages/PartnersPage';
 import { BusinessMonitoringPage } from './pages/BusinessMonitoringPage';
 import { OrdersAndProductsPage } from './pages/OrdersAndProductsPage';
 import { FinanceAndReportsPage } from './pages/FinanceAndReportsPage';
+import { AdminScreenAdsPage } from './pages/AdminScreenAdsPage';
 
 function AppRoutes() {
   const { user, loading } = useAuth();
@@ -35,6 +36,7 @@ function AppRoutes() {
         <Route path="/business-monitoring" element={<BusinessMonitoringPage />} />
         <Route path="/orders" element={<OrdersAndProductsPage />} />
         <Route path="/finance" element={<FinanceAndReportsPage />} />
+        <Route path="/screen-ads" element={<AdminScreenAdsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
